@@ -103,6 +103,9 @@ public class SubmissionResultController {
                 .orElseThrow(() -> new ForbiddenException(user)).getRole();
         var submission = submissionService.getSubmission(submissionId)
                 .orElseThrow(NotFoundException::new);
+        if (submission.getExercise() == null || !exercise.getId().equals(submission.getExercise().getId())) {
+            throw new NotFoundException("Submission " + submissionId + " not found");
+        }
 
         if (!user.getIsSuperuser() && !courseRole.hasCollaboratorClearance() && !user.getId().equals(submission.getUserId())) {
             throw new ForbiddenException(user);
@@ -123,6 +126,9 @@ public class SubmissionResultController {
                 .orElseThrow(() -> new ForbiddenException(user)).getRole();
         var submission = submissionService.getSubmission(submissionId)
                 .orElseThrow(NotFoundException::new);
+        if (submission.getExercise() == null || !exercise.getId().equals(submission.getExercise().getId())) {
+            throw new NotFoundException("Submission " + submissionId + " not found");
+        }
 
         if (!user.getIsSuperuser() && !courseRole.hasCollaboratorClearance() && !user.getId().equals(submission.getUserId())) {
             throw new ForbiddenException(user);
