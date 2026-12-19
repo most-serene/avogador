@@ -35,6 +35,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,7 +88,19 @@ class TestcaseControllerIdorTests {
         when(trialService.getTrialById(TRIAL_ID)).thenReturn(Optional.of(trial));
         when(userCourseService.getCourseCollaborator(eq(COURSE_ID), any(UserDto.class)))
                 .thenReturn(Optional.of(new CourseDetailDto(COURSE_ID, "Course", "2024", false, CourseRole.ADMIN)));
+        when(userCourseService.getCourseMember(eq(COURSE_ID), any(UserDto.class)))
+                .thenReturn(Optional.of(new CourseDetailDto(COURSE_ID, "Course", "2024", false, CourseRole.ADMIN)));
         when(testcaseService.getSimpleTestcase(FOREIGN_TESTCASE_ID)).thenReturn(Optional.of(foreignTestcase));
+        when(testcaseService.getTestcase(any(), eq(FOREIGN_TESTCASE_ID))).thenReturn(Optional.empty());
+    }
+
+    @Test
+    void getForeignTestcase_underAnotherExercise_returnsNotFound() throws Exception {
+        mvc.perform(get("/public/exercises/coding/{exerciseId}/testcases/{testcaseId}", EXERCISE_ID, FOREIGN_TESTCASE_ID)
+                        .header("User", PROFESSOR_HEADER))
+                .andExpect(status().isNotFound());
+
+        verify(testcaseService).getTestcase(any(), eq(FOREIGN_TESTCASE_ID));
     }
 
     @Test
