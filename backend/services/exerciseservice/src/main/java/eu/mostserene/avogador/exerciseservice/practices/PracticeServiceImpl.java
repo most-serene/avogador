@@ -2,6 +2,7 @@ package eu.mostserene.avogador.exerciseservice.practices;
 
 import eu.mostserene.avogador.exerciseservice.storage.StorageService;
 import eu.mostserene.avogador.exerciseservice.utils.BadRequestException;
+import eu.mostserene.avogador.exerciseservice.utils.NotFoundException;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -29,7 +30,16 @@ public class PracticeServiceImpl implements PracticeService {
     @Override
     public Practice createPractice(Practice practice) {
         validateStartTimestampAndDeadline(practice);
-        Practice createdPractice = practiceRepository.save(practice);
+        Practice newPractice = new Practice(
+                practice.getCourseId(),
+                practice.getName(),
+                practice.getIsVisible(),
+                practice.getIsPublic(),
+                practice.getLanguage(),
+                practice.getStartTimestamp(),
+                practice.getDeadline()
+        );
+        Practice createdPractice = practiceRepository.save(newPractice);
         storageService.createTrial(createdPractice);
         return createdPractice;
     }
@@ -45,7 +55,15 @@ public class PracticeServiceImpl implements PracticeService {
 
     @Override
     public Practice updatePractice(Practice practice) {
-        return practiceRepository.save(practice);
+        Practice storedPractice = practiceRepository.findById(practice.getId())
+                .orElseThrow(() -> new NotFoundException("Practice with id " + practice.getId() + " not found"));
+        storedPractice.setName(practice.getName());
+        storedPractice.setIsVisible(practice.getIsVisible());
+        storedPractice.setIsPublic(practice.getIsPublic());
+        storedPractice.setLanguage(practice.getLanguage());
+        storedPractice.setStartTimestamp(practice.getStartTimestamp());
+        storedPractice.setDeadline(practice.getDeadline());
+        return practiceRepository.save(storedPractice);
     }
 
     @Override

@@ -73,7 +73,7 @@ public class NotebookProjectController {
         storedProject.setCanSubmit(project.getCanSubmit());
         storedProject.setDeadline(project.getDeadline());
 
-        return notebookProjectService.updateProject(project);
+        return notebookProjectService.updateProject((NotebookProject) storedProject);
     }
 
     @PostMapping("/{projectId}/submissions")
