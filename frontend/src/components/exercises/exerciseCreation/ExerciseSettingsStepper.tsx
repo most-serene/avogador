@@ -56,11 +56,16 @@ const ExerciseSettingsStepper = ({
   const navigationTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
+  const isActive = useRef(true);
+  const createRequestId = useRef(0);
 
   useEffect(() => {
+    isActive.current = true;
     return () => {
+      isActive.current = false;
       if (navigationTimeout.current !== undefined) {
         clearTimeout(navigationTimeout.current);
+        navigationTimeout.current = undefined;
       }
     };
   }, []);
@@ -114,9 +119,22 @@ const ExerciseSettingsStepper = ({
   };
 
   const handleCreate = () => {
+    const requestId = ++createRequestId.current;
+    if (navigationTimeout.current !== undefined) {
+      clearTimeout(navigationTimeout.current);
+      navigationTimeout.current = undefined;
+    }
     handleComplete(setCreationPercentage, setCreationStatus)
       .then(() => {
+        if (!isActive.current || requestId !== createRequestId.current) return;
+        if (navigationTimeout.current !== undefined) {
+          clearTimeout(navigationTimeout.current);
+        }
         navigationTimeout.current = setTimeout(() => {
+          navigationTimeout.current = undefined;
+          if (!isActive.current || requestId !== createRequestId.current) {
+            return;
+          }
           setCreationStatus("");
           navigate(`/trials/${exercise.trialId}`);
         }, 2000); // TODO: remove this delay after fixing rabbit waiting
