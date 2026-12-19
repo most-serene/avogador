@@ -20,12 +20,11 @@ import eu.mostserene.avogador.exerciseservice.submissions.Submission;
 import eu.mostserene.avogador.exerciseservice.submissions.SubmissionService;
 import eu.mostserene.avogador.exerciseservice.users.UserService;
 import eu.mostserene.avogador.exerciseservice.utils.LoggerColors;
+import eu.mostserene.avogador.exerciseservice.utils.SafeArchiveExtractor;
 import io.sentry.Sentry;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
-import org.rauschig.jarchivelib.Archiver;
-import org.rauschig.jarchivelib.ArchiverFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -157,8 +156,7 @@ public class AntiPlagiarismServiceImpl implements AntiPlagiarismService {
         File submissionsArchive = new File(workingDirectory + "/submissions.tar.gz");
         FileUtils.copyInputStreamToFile(submissions.getInputStream(), submissionsArchive);
         File submissionsDirectory = new File(workingDirectory + "/submissions");
-        Archiver archiver = ArchiverFactory.createArchiver("tar", "gz");
-        archiver.extract(submissionsArchive, submissionsDirectory);
+        SafeArchiveExtractor.extractTarGz(submissionsArchive, submissionsDirectory);
         return submissionsDirectory;
     }
 

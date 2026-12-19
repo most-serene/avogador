@@ -6,8 +6,10 @@ import eu.mostserene.avogador.exerciseservice.storage.TreeNode;
 import eu.mostserene.avogador.exerciseservice.users.UserDto;
 import eu.mostserene.avogador.exerciseservice.utils.LoggerColors;
 import eu.mostserene.avogador.exerciseservice.utils.NotFoundException;
+import eu.mostserene.avogador.exerciseservice.utils.SafeArchiveExtractor;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.rauschig.jarchivelib.Archiver;
 import org.rauschig.jarchivelib.ArchiverFactory;
@@ -60,18 +62,23 @@ public class ProjectSubmissionServiceImpl implements ProjectSubmissionService {
 
     private Pair<File, String> convertZipToTarGz(ProjectSubmission submission, MultipartFile file) throws IOException {
         File tempDir = Files.createTempDirectory(submission.getId().toString()).toFile();
-        File zipArchive = new File(tempDir + "/archive.zip");
-        file.transferTo(zipArchive);
+        try {
+            File zipArchive = new File(tempDir + "/archive.zip");
+            file.transferTo(zipArchive);
 
-        Archiver zipArchiver = ArchiverFactory.createArchiver("zip");
-        zipArchiver.extract(zipArchive, new File(tempDir + "/project"));
+            File projectDirectory = new File(tempDir + "/project");
+            SafeArchiveExtractor.extractZip(zipArchive, projectDirectory);
 
-        Archiver tarGzArchiver = ArchiverFactory.createArchiver("tar", "gz");
-        tarGzArchiver.create("project", tempDir, new File(tempDir + "/project"));
+            Archiver tarGzArchiver = ArchiverFactory.createArchiver("tar", "gz");
+            tarGzArchiver.create("project", tempDir, projectDirectory);
 
-        return Pair.of(new File(tempDir + "/project.tar.gz"),
-                TreeNode.renderDirectoryTree(TreeNode.createDirTree(new File(tempDir + "/project")))
-        );
+            return Pair.of(new File(tempDir + "/project.tar.gz"),
+                    TreeNode.renderDirectoryTree(TreeNode.createDirTree(projectDirectory))
+            );
+        } catch (IOException | RuntimeException e) {
+            FileUtils.deleteQuietly(tempDir);
+            throw e;
+        }
     }
 
     @Override
