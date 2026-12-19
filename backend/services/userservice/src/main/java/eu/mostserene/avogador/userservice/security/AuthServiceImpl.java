@@ -95,7 +95,6 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public MicrosoftUser getMicrosoftUser(String microsoftToken) throws InvalidDomainException {
-        log.info(LoggerColors.cyan(microsoftToken));
         try {
             HttpRequest httpRequest = HttpRequest
                     .newBuilder()
