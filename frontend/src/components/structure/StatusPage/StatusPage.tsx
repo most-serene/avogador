@@ -3,6 +3,7 @@ import MicroServiceStatus from "@structure/StatusPage/MicroServiceStatus/MicroSe
 import { useStatusService } from "@structure/StatusPage/hooks/useStatusService";
 import { MicroService } from "@structure/StatusPage/types";
 import {
+  Button,
   Card,
   CardContent,
   CircularProgress,
@@ -11,34 +12,66 @@ import {
   Typography,
 } from "@mui/material";
 
+const POLL_INTERVAL_MS = 15_000;
+const MAX_BACKOFF_MS = 60_000;
+
 const StatusPage = () => {
   const { getMicroservicesStatus, getBackendVersion } = useStatusService();
-  const [microServices, setMicroServices] = useState<MicroService[]>([]);
+  const [microServices, setMicroServices] = useState<MicroService[]>();
   const [gatewayError, setGatewayError] = useState<boolean>(false);
   const [version, setVersion] = useState<string>();
+  const [versionError, setVersionError] = useState<boolean>(false);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
-    const checkInterval = setInterval(() => {
-      getBackendVersion()
-        .then((res) => {
-          setVersion(res);
-        })
-        .catch(() => {
-          // empty function
-        });
-      getMicroservicesStatus()
-        .then((res) => {
-          setMicroServices(res);
-          setGatewayError(false);
-        })
-        .catch(() => {
-          setGatewayError(true);
-        });
-    }, 2000);
-    return () => {
-      clearInterval(checkInterval);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let controller: AbortController | undefined;
+    let consecutiveFailures = 0;
+
+    const poll = async () => {
+      const currentController = new AbortController();
+      controller = currentController;
+
+      const [versionResult, servicesResult] = await Promise.allSettled([
+        getBackendVersion(currentController.signal),
+        getMicroservicesStatus(currentController.signal),
+      ]);
+
+      if (currentController.signal.aborted) return;
+
+      if (versionResult.status === "fulfilled") {
+        setVersion(versionResult.value);
+        setVersionError(false);
+      } else {
+        setVersionError(true);
+      }
+      if (servicesResult.status === "fulfilled") {
+        setMicroServices(servicesResult.value);
+        setGatewayError(false);
+        consecutiveFailures = 0;
+      } else {
+        setGatewayError(true);
+        consecutiveFailures += 1;
+      }
+
+      const delay = Math.min(
+        POLL_INTERVAL_MS * 2 ** Math.max(consecutiveFailures - 1, 0),
+        MAX_BACKOFF_MS,
+      );
+      timer = setTimeout(() => {
+        void poll();
+      }, delay);
     };
-  }, [getMicroservicesStatus, getBackendVersion]);
+
+    void poll();
+
+    return () => {
+      controller?.abort();
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
+    };
+  }, [getMicroservicesStatus, getBackendVersion, refreshToken]);
 
   const GatewayAddressCard = () => {
     return (
@@ -47,7 +80,7 @@ const StatusPage = () => {
           <CardContent>
             <Typography variant="h5">API gateway address:</Typography>
             <Typography variant="body1" textAlign={"center"}>
-              {version}
+              {versionError ? "Unknown (version request failed)" : version}
             </Typography>
           </CardContent>
         </Card>
@@ -55,7 +88,9 @@ const StatusPage = () => {
     );
   };
 
-  if (microServices.length === 0) {
+  const isInitialLoading = microServices === undefined && !gatewayError;
+
+  if (isInitialLoading) {
     return (
       <>
         <Grid container style={{ marginTop: "2rem" }}>
@@ -101,18 +136,40 @@ const StatusPage = () => {
                   Services status:
                 </Typography>
                 {gatewayError ? (
-                  <Typography variant="body1">
-                    The gateway is offline
-                  </Typography>
+                  <>
+                    <Typography variant="body1">
+                      The gateway is offline
+                    </Typography>
+                    <Button
+                      sx={{ mt: 1 }}
+                      variant="outlined"
+                      onClick={() => {
+                        setRefreshToken((token) => token + 1);
+                      }}
+                    >
+                      Retry now
+                    </Button>
+                  </>
                 ) : (
-                  <Stack spacing={1}>
-                    {microServices.map((service) => (
-                      <MicroServiceStatus
-                        key={service.name}
-                        service={service}
-                      />
-                    ))}
-                  </Stack>
+                  <>
+                    <Stack spacing={1}>
+                      {(microServices ?? []).map((service) => (
+                        <MicroServiceStatus
+                          key={service.name}
+                          service={service}
+                        />
+                      ))}
+                    </Stack>
+                    <Button
+                      sx={{ mt: 1 }}
+                      variant="outlined"
+                      onClick={() => {
+                        setRefreshToken((token) => token + 1);
+                      }}
+                    >
+                      Refresh
+                    </Button>
+                  </>
                 )}
               </CardContent>
             </Card>
