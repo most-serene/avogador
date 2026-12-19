@@ -60,7 +60,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 }
 
                 try {
-                    if (StompCommand.CONNECT.equals(accessor.getCommand())) {
+                    if (StompCommand.CONNECT.equals(accessor.getCommand())
+                            || StompCommand.STOMP.equals(accessor.getCommand())) {
                         AuthUserDTO user = getSocketUser(accessor);
                         accessor.setUser(user.toPrincipal());
                     } else {

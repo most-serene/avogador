@@ -61,6 +61,17 @@ class WebSocketConfigTests {
     }
 
     @Test
+    void stompFrameWithValidTokenAuthenticatesAndStoresPrincipal() {
+        Message<?> result = interceptor.preSend(frame(StompCommand.STOMP, null, VALID_TOKEN, null), channel);
+
+        assertNotNull(result);
+        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(result, StompHeaderAccessor.class);
+        assertNotNull(accessor);
+        assertEquals(USER_ID.toString(), accessor.getUser().getName());
+        verify(authService).decodeWebSocketToken(VALID_TOKEN);
+    }
+
+    @Test
     void connectWithoutTokenIsRejected() {
         assertNull(interceptor.preSend(frame(StompCommand.CONNECT, null, null, null), channel));
         verifyNoInteractions(authService);
