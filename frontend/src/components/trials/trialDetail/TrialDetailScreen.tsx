@@ -98,6 +98,8 @@ const TrialDetailScreen = () => {
 
     return () => {
       controller.abort();
+      setUserCourse(undefined);
+      setUserTrial(undefined);
     };
   }, [getCourseById, getUserTrial, globalErrorSetter, trial, user]);
 

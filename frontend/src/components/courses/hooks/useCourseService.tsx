@@ -1,5 +1,8 @@
 import { useCallback } from "react";
-import { useAvogadorApi } from "@hooks/useAvogadorApi";
+import {
+  FILE_TRANSFER_TIMEOUT_MS,
+  useAvogadorApi,
+} from "@hooks/useAvogadorApi";
 import {
   Course,
   CourseMemberDetail,
@@ -140,6 +143,7 @@ const useCourseService = () => {
         const res = await avogadorApi.get(`/courses/${course.id}/archive`, {
           responseType: "blob",
           onDownloadProgress: onDownloadProgress,
+          timeout: FILE_TRANSFER_TIMEOUT_MS,
         });
         saveResponseToFile(res, `${course.name}.tar.gz`);
         return Promise.resolve();

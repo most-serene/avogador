@@ -1,5 +1,8 @@
 import { useCallback } from "react";
-import { useAvogadorApi } from "@hooks/useAvogadorApi";
+import {
+  FILE_TRANSFER_TIMEOUT_MS,
+  useAvogadorApi,
+} from "@hooks/useAvogadorApi";
 import {
   Exercise,
   PartialExercise,
@@ -91,6 +94,7 @@ const useExerciseService = () => {
             onDownloadProgress: (progressEvent) => {
               console.log(progressEvent);
             },
+            timeout: FILE_TRANSFER_TIMEOUT_MS,
           },
         )
         .then((res) => {

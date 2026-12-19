@@ -66,6 +66,9 @@ const ExerciseScreen = ({ exerciseId, course }: ExerciseScreenProps) => {
 
     return () => {
       controller.abort();
+      setExercise(undefined);
+      setTestcases([]);
+      setSubmissionResult(undefined);
     };
   }, [
     exerciseId,

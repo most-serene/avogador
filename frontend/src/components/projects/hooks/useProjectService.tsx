@@ -1,5 +1,8 @@
 import { useCallback } from "react";
-import { useAvogadorApi } from "@hooks/useAvogadorApi";
+import {
+  FILE_TRANSFER_TIMEOUT_MS,
+  useAvogadorApi,
+} from "@hooks/useAvogadorApi";
 import JSZip from "jszip";
 import {
   Project,
@@ -81,6 +84,7 @@ const useProjectService = () => {
                 "Content-Type": "multipart/form-data",
               },
               onUploadProgress,
+              timeout: FILE_TRANSFER_TIMEOUT_MS,
             },
           ),
         )
@@ -187,6 +191,7 @@ const useProjectService = () => {
           `/projects/${submission.project.id}/submissions/${submission.id}/download/extra?filename=tree.txt`,
           {
             responseType: "blob",
+            timeout: FILE_TRANSFER_TIMEOUT_MS,
           },
         );
         return tree;
@@ -202,6 +207,7 @@ const useProjectService = () => {
         `/projects/${submission.project.id}/submissions/${submission.id}/download/extra?filename=exec.out`,
         {
           responseType: "blob",
+          timeout: FILE_TRANSFER_TIMEOUT_MS,
         },
       );
       return log;
@@ -241,6 +247,7 @@ const useProjectService = () => {
         {
           responseType: "blob",
           onDownloadProgress,
+          timeout: FILE_TRANSFER_TIMEOUT_MS,
         },
       );
     },
@@ -257,6 +264,7 @@ const useProjectService = () => {
         {
           responseType: "blob",
           onDownloadProgress,
+          timeout: FILE_TRANSFER_TIMEOUT_MS,
         },
       );
     },

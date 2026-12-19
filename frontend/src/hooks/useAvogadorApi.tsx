@@ -4,6 +4,7 @@ import { globalErrorAtom } from "@components/error/GlobalErrorState";
 import userAtom from "@authentication/userAtom.ts";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+export const FILE_TRANSFER_TIMEOUT_MS = 10 * 60_000;
 const MAX_GET_RETRIES = 2;
 const RETRY_BASE_DELAY_MS = 300;
 
@@ -20,7 +21,17 @@ const avogadorApiClient = axios.create({
   timeout: DEFAULT_TIMEOUT_MS,
 });
 
-const storedCSRF = localStorage.getItem("Jwt-CSRF-Hash");
+const getStoredCSRF = (): string | null => {
+  try {
+    return typeof localStorage === "undefined"
+      ? null
+      : localStorage.getItem("Jwt-CSRF-Hash");
+  } catch {
+    return null;
+  }
+};
+
+const storedCSRF = getStoredCSRF();
 if (storedCSRF !== null) {
   avogadorApiClient.defaults.headers.common["Jwt-CSRF-Hash"] = storedCSRF;
 }
@@ -39,7 +50,8 @@ avogadorApiClient.interceptors.response.use(
     }
     const status = error.response?.status;
     const isCanceled = isCancel(error) || error.code === "ERR_CANCELED";
-    const isTimeout = error.code === "ECONNABORTED";
+    const isTimeout =
+      error.code === "ECONNABORTED" || error.code === "ETIMEDOUT";
     const isIdempotentGet = config.method?.toLowerCase() === "get";
     const isRetryable =
       isIdempotentGet &&
