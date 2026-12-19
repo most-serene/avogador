@@ -79,7 +79,7 @@ public class NotebookProjectController {
     @PostMapping("/{projectId}/submissions")
     private ProjectSubmission createNotebookProjectSubmission(@RequestHeader(name = "User") UserDto user,
                                                               @PathVariable UUID projectId,
-                                                              @RequestBody MultipartFile project) {
+                                                              @RequestPart("project") MultipartFile project) {
         NotebookProject notebookProject = notebookProjectService.getNotebookProject(projectId)
                 .orElseThrow(NotFoundException::new);
 

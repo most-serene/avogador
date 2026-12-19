@@ -19,7 +19,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
@@ -275,8 +277,7 @@ public class StorageServiceImpl implements StorageService {
                 "/submissions/" + submission.getId();
         new Thread(() -> {
             RestTemplate restTemplate = new RestTemplate();
-            restTemplate.postForObject(endpoint, getBodyToUploadMultipartFile(file), MultiValueMap.class,
-                    getHeadersToUploadMultipartFile());
+            restTemplate.postForEntity(endpoint, getMultipartRequest(file), Void.class);
             FileUtils.deleteQuietly(file.getParentFile());
 
             uploadProjectSubmissionFileTree(submission, fileTree);
@@ -317,8 +318,7 @@ public class StorageServiceImpl implements StorageService {
         new Thread(() -> {
             RestTemplate restTemplate = new RestTemplate();
 
-            restTemplate.put(endpoint, getBodyToUploadMultipartFile(file), MultiValueMap.class,
-                    getHeadersToUploadMultipartFile());
+            restTemplate.exchange(endpoint, HttpMethod.PUT, getMultipartRequest(file), Void.class);
             cleanup.accept(file);
         }).start();
     }
@@ -336,6 +336,10 @@ public class StorageServiceImpl implements StorageService {
         } catch (Exception e) {
             return Optional.empty();
         }
+    }
+
+    HttpEntity<MultiValueMap<String, Object>> getMultipartRequest(File file) {
+        return new HttpEntity<>(getBodyToUploadMultipartFile(file), getHeadersToUploadMultipartFile());
     }
 
     private HttpHeaders getHeadersToUploadMultipartFile() {
