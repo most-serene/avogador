@@ -116,11 +116,7 @@ public class StorageServiceImpl implements StorageService {
     public Optional<TestcaseIODto> getTestcase(CodingExercise exercise, UUID testcaseId) {
         TestcaseIODto testcaseIO = new RestTemplateBuilder()
                 .build()
-                .getForObject("http://storage/courses/" + exercise.getTrial().getCourseId() +
-                                "/trials/ " + exercise.getTrial().getId() +
-                                "/exercises/" + exercise.getId() +
-                                "/testcases/" + testcaseId,
-                        TestcaseIODto.class);
+                .getForObject(exerciseResourceUrl(exercise, "/testcases/" + testcaseId), TestcaseIODto.class);
 
         return testcaseIO != null ? Optional.of(testcaseIO) : Optional.empty();
     }
@@ -163,10 +159,7 @@ public class StorageServiceImpl implements StorageService {
     public Optional<Strox> getSubmissionStrox(Submission submission) {
         Strox submissionStrox = new RestTemplateBuilder()
                 .build()
-                .getForObject("http://storage/courses/" + submission.getExercise().getTrial().getCourseId() +
-                                "/trials/ " + submission.getExercise().getTrial().getId() +
-                                "/exercises/" + submission.getExercise().getId() +
-                                "/submissions/" + submission.getId() + "/strox",
+                .getForObject(exerciseResourceUrl(submission.getExercise(), "/submissions/" + submission.getId() + "/strox"),
                         Strox.class);
 
         if (submissionStrox == null) {
@@ -179,10 +172,7 @@ public class StorageServiceImpl implements StorageService {
     public Optional<Resource> getSubmissionSource(Submission submission) {
         Resource submissionSourceCode = new RestTemplateBuilder()
                 .build()
-                .getForObject("http://storage/courses/" + submission.getExercise().getTrial().getCourseId() +
-                                "/trials/ " + submission.getExercise().getTrial().getId() +
-                                "/exercises/" + submission.getExercise().getId() +
-                                "/submissions/" + submission.getId() + "/source",
+                .getForObject(exerciseResourceUrl(submission.getExercise(), "/submissions/" + submission.getId() + "/source"),
                         Resource.class);
 
         if (submissionSourceCode == null) {
@@ -194,11 +184,7 @@ public class StorageServiceImpl implements StorageService {
     public Optional<Strox> getExerciseTemplate(CodingExercise exercise) {
         Strox stroxTemplate = new RestTemplateBuilder()
                 .build()
-                .getForObject("http://storage/courses/" + exercise.getTrial().getCourseId() +
-                                "/trials/ " + exercise.getTrial().getId() +
-                                "/exercises/" + exercise.getId() +
-                                "/template",
-                        Strox.class);
+                .getForObject(exerciseResourceUrl(exercise, "/template"), Strox.class);
 
         if (stroxTemplate == null) {
             return Optional.empty();
@@ -214,11 +200,7 @@ public class StorageServiceImpl implements StorageService {
 
         Strox stroxSubmission = new RestTemplateBuilder()
                 .build()
-                .getForObject("http://storage/courses/" + submission.getExercise().getTrial().getCourseId() +
-                                "/trials/ " + submission.getExercise().getTrial().getId() +
-                                "/exercises/" + submission.getExercise().getId() +
-                                "/submissions/" + submission.getId() +
-                                "/strox",
+                .getForObject(exerciseResourceUrl(submission.getExercise(), "/submissions/" + submission.getId() + "/strox"),
                         Strox.class);
 
         if (stroxSubmission == null) return Optional.empty();
@@ -230,10 +212,7 @@ public class StorageServiceImpl implements StorageService {
     public Resource getExerciseLatestSubmissionsSources(CodingExercise exercise, List<UUID> submissionIds) {
         return new RestTemplateBuilder()
                 .build()
-                .patchForObject("http://storage/courses/" + exercise.getTrial().getCourseId() +
-                                "/trials/ " + exercise.getTrial().getId() +
-                                "/exercises/" + exercise.getId() +
-                                "/submissions/source", submissionIds,
+                .patchForObject(exerciseResourceUrl(exercise, "/submissions/source"), submissionIds,
                         Resource.class);
     }
 
@@ -257,10 +236,7 @@ public class StorageServiceImpl implements StorageService {
         try {
             PlagiarismReport similarityReport = new RestTemplateBuilder()
                     .build()
-                    .getForObject("http://storage/courses/" + exercise.getTrial().getCourseId() +
-                                    "/trials/ " + exercise.getTrial().getId() +
-                                    "/exercises/" + exercise.getId() +
-                                    "/similarity-report",
+                    .getForObject(exerciseResourceUrl(exercise, "/similarity-report"),
                             PlagiarismReport.class);
             return (similarityReport == null) ? Optional.empty() : Optional.of(similarityReport);
         } catch (HttpClientErrorException.NotFound notFoundException) {
@@ -270,9 +246,7 @@ public class StorageServiceImpl implements StorageService {
 
     @Override
     public void createProjectSubmission(ProjectSubmission submission, File file, String fileTree) {
-        String endpoint = "http://storage/courses/" + submission.getProject().getCourseId() +
-                "/projects/ " + submission.getProject().getId() +
-                "/submissions/" + submission.getId();
+        String endpoint = projectSubmissionUrl(submission);
         new Thread(() -> {
             RestTemplate restTemplate = new RestTemplate();
             restTemplate.postForObject(endpoint, getBodyToUploadMultipartFile(file), MultiValueMap.class,
@@ -303,17 +277,13 @@ public class StorageServiceImpl implements StorageService {
     public Resource getProjectSubmissionArchive(ProjectSubmission submission) {
         return new RestTemplateBuilder()
                 .build()
-                .getForObject("http://storage/courses/" + submission.getProject().getCourseId() +
-                                "/projects/ " + submission.getProject().getId() +
-                                "/submissions/" + submission.getId(),
+                .getForObject(projectSubmissionUrl(submission),
                         Resource.class);
     }
 
     @Override
     public void addProjectSubmissionExtraFile(ProjectSubmission submission, String filename, File file, Consumer<File> cleanup) {
-        String endpoint = "http://storage/courses/" + submission.getProject().getCourseId() +
-                "/projects/ " + submission.getProject().getId() +
-                "/submissions/" + submission.getId() + "?filename=" + filename;
+        String endpoint = projectSubmissionUrl(submission) + "?filename=" + filename;
         new Thread(() -> {
             RestTemplate restTemplate = new RestTemplate();
 
@@ -328,14 +298,33 @@ public class StorageServiceImpl implements StorageService {
         try {
             Resource resource = new RestTemplateBuilder()
                     .build()
-                    .getForObject("http://storage/courses/" + submission.getProject().getCourseId() +
-                                    "/projects/ " + submission.getProject().getId() +
-                                    "/submissions/" + submission.getId() + "/extra?filename=" + filename,
+                    .getForObject(projectSubmissionUrl(submission) + "/extra?filename=" + filename,
                             Resource.class);
             return resource == null ? Optional.empty() : Optional.of(resource);
         } catch (Exception e) {
             return Optional.empty();
         }
+    }
+
+    static String exerciseResourceUrl(CodingExercise exercise, String resource) {
+        return exerciseResourceUrl(exercise.getTrial().getCourseId(), exercise.getTrial().getId(), exercise.getId(), resource);
+    }
+
+    static String exerciseResourceUrl(UUID courseId, UUID trialId, UUID exerciseId, String resource) {
+        return "http://storage/courses/" + courseId
+                + "/trials/" + trialId
+                + "/exercises/" + exerciseId
+                + resource;
+    }
+
+    static String projectSubmissionUrl(ProjectSubmission submission) {
+        return projectSubmissionUrl(submission.getProject().getCourseId(), submission.getProject().getId(), submission.getId());
+    }
+
+    static String projectSubmissionUrl(UUID courseId, UUID projectId, UUID submissionId) {
+        return "http://storage/courses/" + courseId
+                + "/projects/" + projectId
+                + "/submissions/" + submissionId;
     }
 
     private HttpHeaders getHeadersToUploadMultipartFile() {
