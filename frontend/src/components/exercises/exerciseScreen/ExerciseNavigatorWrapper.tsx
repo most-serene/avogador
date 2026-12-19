@@ -17,7 +17,7 @@ import { enqueueSnackbar } from "notistack";
 import { ChevronLeft } from "@mui/icons-material";
 import { useGlobalErrorSetter } from "@error/GlobalErrorState.tsx";
 import { ArchivedCourseError, ResourceNotFoundError } from "@error/types.ts";
-import { Exam, isExam, isPractice, Practice, Trial } from "@trials/types.ts";
+import { Exam, isExam, isPractice, Practice } from "@trials/types.ts";
 import useTrialService from "@trials/hooks/useTrialService.tsx";
 import {
   differenceInDays,
@@ -128,27 +128,37 @@ const ExerciseNavigatorWrapper = () => {
     navigate(`/trials/${trialId}/exercises/${exercises[newValue].id}`);
   };
 
-  const setTimeLeftHandler = (trial: Trial) => {
-    if (isPractice(trial)) {
-      const delta = intervalToDuration({
-        start: new Date(),
-        end: trial.deadline,
-      });
+  useEffect(() => {
+    if (trial == null) return;
 
-      if (differenceInMinutes(trial.deadline, new Date()) < 60) {
-        setTimeLeft(`${delta.minutes}m ${delta.seconds}s`);
-      } else if (differenceInDays(trial.deadline, new Date()) < 2) {
-        setTimeLeft(
-          `${(delta.hours ?? 0) + 24 * (delta.days ?? 0)}h ${delta.minutes}m`,
-        );
-      } else {
-        setTimeLeft(`${differenceInDays(trial.deadline, new Date())}d`);
+    const updateTimeLeft = () => {
+      if (isPractice(trial)) {
+        const delta = intervalToDuration({
+          start: new Date(),
+          end: trial.deadline,
+        });
+
+        if (differenceInMinutes(trial.deadline, new Date()) < 60) {
+          setTimeLeft(`${delta.minutes}m ${delta.seconds}s`);
+        } else if (differenceInDays(trial.deadline, new Date()) < 2) {
+          setTimeLeft(
+            `${(delta.hours ?? 0) + 24 * (delta.days ?? 0)}h ${delta.minutes}m`,
+          );
+        } else {
+          setTimeLeft(`${differenceInDays(trial.deadline, new Date())}d`);
+        }
       }
-    }
-    if (isExam(trial)) {
-      setTimeLeft("not implemented");
-    }
-  };
+      if (isExam(trial)) {
+        setTimeLeft("not implemented");
+      }
+    };
+
+    updateTimeLeft();
+    const interval = setInterval(updateTimeLeft, 1000);
+    return () => {
+      clearInterval(interval);
+    };
+  }, [trial]);
 
   if (exercises == null || openTab == null || trial == null || course == null) {
     return (
@@ -162,10 +172,6 @@ const ExerciseNavigatorWrapper = () => {
       </Box>
     );
   }
-
-  setInterval(() => {
-    setTimeLeftHandler(trial);
-  }, 1000);
 
   return (
     <Box

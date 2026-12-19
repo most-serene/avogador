@@ -1,4 +1,4 @@
-import React, { lazy, useMemo, useState } from "react";
+import React, { lazy, useEffect, useMemo, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import {
   Backdrop,
@@ -53,6 +53,22 @@ const ExerciseSettingsStepper = ({
   const [testcases] = useAtom(testcasesAtom);
   const [creationStatus, setCreationStatus] = useState("");
   const [creationPercentage, setCreationPercentage] = useState(0);
+  const navigationTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const isActive = useRef(true);
+  const createRequestId = useRef(0);
+
+  useEffect(() => {
+    isActive.current = true;
+    return () => {
+      isActive.current = false;
+      if (navigationTimeout.current !== undefined) {
+        clearTimeout(navigationTimeout.current);
+        navigationTimeout.current = undefined;
+      }
+    };
+  }, []);
 
   const steps = useMemo(
     () => [
@@ -103,9 +119,22 @@ const ExerciseSettingsStepper = ({
   };
 
   const handleCreate = () => {
+    const requestId = ++createRequestId.current;
+    if (navigationTimeout.current !== undefined) {
+      clearTimeout(navigationTimeout.current);
+      navigationTimeout.current = undefined;
+    }
     handleComplete(setCreationPercentage, setCreationStatus)
       .then(() => {
-        setTimeout(() => {
+        if (!isActive.current || requestId !== createRequestId.current) return;
+        if (navigationTimeout.current !== undefined) {
+          clearTimeout(navigationTimeout.current);
+        }
+        navigationTimeout.current = setTimeout(() => {
+          navigationTimeout.current = undefined;
+          if (!isActive.current || requestId !== createRequestId.current) {
+            return;
+          }
           setCreationStatus("");
           navigate(`/trials/${exercise.trialId}`);
         }, 2000); // TODO: remove this delay after fixing rabbit waiting
