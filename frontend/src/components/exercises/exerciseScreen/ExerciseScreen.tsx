@@ -30,29 +30,46 @@ const ExerciseScreen = ({ exerciseId, course }: ExerciseScreenProps) => {
     useState<SubmissionResultMap>();
 
   useEffect(() => {
-    getExerciseById(exerciseId)
+    const controller = new AbortController();
+    getExerciseById(exerciseId, controller.signal)
       .then((exercise) => {
-        setExercise(exercise);
+        if (!controller.signal.aborted) {
+          setExercise(exercise);
+        }
       })
       .catch((err: Error) => {
+        if (controller.signal.aborted) return;
         enqueueSnackbar(err.message, { variant: "error" });
       });
 
-    getTestcasesFromExercise(exerciseId)
+    getTestcasesFromExercise(exerciseId, controller.signal)
       .then((testcases) => {
-        setTestcases(testcases);
+        if (!controller.signal.aborted) {
+          setTestcases(testcases);
+        }
       })
       .catch((err: Error) => {
+        if (controller.signal.aborted) return;
         enqueueSnackbar(err.message, { variant: "error" });
       });
 
-    getUserLastSubmissionFromExercise(exerciseId)
+    getUserLastSubmissionFromExercise(exerciseId, controller.signal)
       .then((results) => {
-        setSubmissionResult(results);
+        if (!controller.signal.aborted) {
+          setSubmissionResult(results);
+        }
       })
       .catch((err: Error) => {
+        if (controller.signal.aborted) return;
         enqueueSnackbar(err.message, { variant: "error" });
       });
+
+    return () => {
+      controller.abort();
+      setExercise(undefined);
+      setTestcases([]);
+      setSubmissionResult(undefined);
+    };
   }, [
     exerciseId,
     getExerciseById,

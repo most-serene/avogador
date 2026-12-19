@@ -15,15 +15,19 @@ import { addMinutes } from "date-fns";
 const useTrialService = () => {
   const avogadorApi = useAvogadorApi();
 
-  const getTrialById: (trialId: string) => Promise<Practice | Exam> =
-    useCallback(
-      async (trialId: string) => {
-        const { data: trial }: { data: Practice | Exam } =
-          await avogadorApi.get(`/trials/${trialId}`);
-        return trial;
-      },
-      [avogadorApi],
-    );
+  const getTrialById: (
+    trialId: string,
+    signal?: AbortSignal,
+  ) => Promise<Practice | Exam> = useCallback(
+    async (trialId: string, signal?: AbortSignal) => {
+      const { data: trial }: { data: Practice | Exam } = await avogadorApi.get(
+        `/trials/${trialId}`,
+        { signal },
+      );
+      return trial;
+    },
+    [avogadorApi],
+  );
 
   const deleteTrial: (trial: Trial) => Promise<void> = useCallback(
     async (trial: Trial) => {
@@ -42,15 +46,20 @@ const useTrialService = () => {
     [avogadorApi],
   );
 
-  const getUserTrial: (user: User, trial: Trial) => Promise<UserTrial | null> =
-    useCallback(
-      async (user: User, trial: Trial) => {
-        const { data: userTrial }: { data: UserTrial | null } =
-          await avogadorApi.get(`/trials/${trial.id}/users/${user.id}`);
-        return userTrial;
-      },
-      [avogadorApi],
-    );
+  const getUserTrial: (
+    user: User,
+    trial: Trial,
+    signal?: AbortSignal,
+  ) => Promise<UserTrial | null> = useCallback(
+    async (user: User, trial: Trial, signal?: AbortSignal) => {
+      const { data: userTrial }: { data: UserTrial | null } =
+        await avogadorApi.get(`/trials/${trial.id}/users/${user.id}`, {
+          signal,
+        });
+      return userTrial;
+    },
+    [avogadorApi],
+  );
 
   const getTrialsByCourseId: (courseId: string) => Promise<Trial[]> =
     useCallback(

@@ -27,11 +27,15 @@ export default function CourseDetailScreen() {
   useEffect(() => {
     if (courseId === undefined) return;
 
-    getCourseById(courseId)
+    const controller = new AbortController();
+    getCourseById(courseId, controller.signal)
       .then((c) => {
-        setCourse(c);
+        if (!controller.signal.aborted) {
+          setCourse(c);
+        }
       })
       .catch((err: Error) => {
+        if (controller.signal.aborted) return;
         if (
           err instanceof AxiosError &&
           (err.response?.status === 404 || err.response?.status === 400)
@@ -51,6 +55,7 @@ export default function CourseDetailScreen() {
       });
 
     return () => {
+      controller.abort();
       setCourse(undefined);
     };
   }, [getCourseById, courseId, globalErrorSetter, setCourse]);

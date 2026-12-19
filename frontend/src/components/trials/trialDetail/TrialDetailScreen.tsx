@@ -29,11 +29,15 @@ const TrialDetailScreen = () => {
   useEffect(() => {
     if (trialId == null || !user) return;
 
-    getTrialById(trialId)
+    const controller = new AbortController();
+    getTrialById(trialId, controller.signal)
       .then((trial) => {
-        setTrial(trial);
+        if (!controller.signal.aborted) {
+          setTrial(trial);
+        }
       })
       .catch((err: AxiosError) => {
+        if (controller.signal.aborted) return;
         if (err.response && err.response.status === 403) {
           globalErrorSetter(
             new ForbiddenError(
@@ -47,14 +51,17 @@ const TrialDetailScreen = () => {
       });
 
     return () => {
+      controller.abort();
       setTrial(undefined);
     };
   }, [getTrialById, globalErrorSetter, trialId, user]);
 
   useEffect(() => {
     if (trial == null || !user) return;
-    getCourseById(trial.courseId)
+    const controller = new AbortController();
+    getCourseById(trial.courseId, controller.signal)
       .then((userCourseResponse) => {
+        if (controller.signal.aborted) return;
         if (userCourseResponse.role === "EXTERNAL" && !user.isSuperuser) {
           globalErrorSetter(
             new ForbiddenError(
@@ -66,6 +73,7 @@ const TrialDetailScreen = () => {
         setUserCourse(userCourseResponse);
       })
       .catch((err: Error) => {
+        if (controller.signal.aborted) return;
         if (err instanceof AxiosError && err.response?.status === 410) {
           globalErrorSetter(new ArchivedCourseError(err.message));
         } else {
@@ -73,17 +81,26 @@ const TrialDetailScreen = () => {
         }
       });
 
-    getUserTrial(user, trial)
+    getUserTrial(user, trial, controller.signal)
       .then((userTrialResponse) => {
-        setUserTrial(userTrialResponse);
+        if (!controller.signal.aborted) {
+          setUserTrial(userTrialResponse);
+        }
       })
       .catch((err: Error) => {
+        if (controller.signal.aborted) return;
         if (err instanceof AxiosError && err.response?.status === 404) {
           setUserTrial(null);
         } else {
           enqueueSnackbar(err.message, { variant: "error" });
         }
       });
+
+    return () => {
+      controller.abort();
+      setUserCourse(undefined);
+      setUserTrial(undefined);
+    };
   }, [getCourseById, getUserTrial, globalErrorSetter, trial, user]);
 
   if (
