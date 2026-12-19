@@ -20,6 +20,7 @@ const StatusPage = () => {
   const [microServices, setMicroServices] = useState<MicroService[]>();
   const [gatewayError, setGatewayError] = useState<boolean>(false);
   const [version, setVersion] = useState<string>();
+  const [versionError, setVersionError] = useState<boolean>(false);
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
@@ -40,6 +41,9 @@ const StatusPage = () => {
 
       if (versionResult.status === "fulfilled") {
         setVersion(versionResult.value);
+        setVersionError(false);
+      } else {
+        setVersionError(true);
       }
       if (servicesResult.status === "fulfilled") {
         setMicroServices(servicesResult.value);
@@ -51,7 +55,7 @@ const StatusPage = () => {
       }
 
       const delay = Math.min(
-        POLL_INTERVAL_MS * 2 ** consecutiveFailures,
+        POLL_INTERVAL_MS * 2 ** Math.max(consecutiveFailures - 1, 0),
         MAX_BACKOFF_MS,
       );
       timer = setTimeout(() => {
@@ -76,7 +80,7 @@ const StatusPage = () => {
           <CardContent>
             <Typography variant="h5">API gateway address:</Typography>
             <Typography variant="body1" textAlign={"center"}>
-              {version}
+              {versionError ? "Unknown (version request failed)" : version}
             </Typography>
           </CardContent>
         </Card>
