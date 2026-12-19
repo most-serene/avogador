@@ -20,6 +20,12 @@ import java.util.Enumeration;
 
 public final class SafeArchiveExtractor {
     public static final Limits DEFAULT_LIMITS = new Limits(10_000, 64L * 1024 * 1024, 256L * 1024 * 1024);
+    private static final String MAX_ENTRIES_PROPERTY = "avogador.archive.maxEntries";
+    private static final String MAX_ENTRIES_ENV = "AVOGADOR_ARCHIVE_MAX_ENTRIES";
+    private static final String MAX_ENTRY_BYTES_PROPERTY = "avogador.archive.maxEntryBytes";
+    private static final String MAX_ENTRY_BYTES_ENV = "AVOGADOR_ARCHIVE_MAX_ENTRY_BYTES";
+    private static final String MAX_TOTAL_BYTES_PROPERTY = "avogador.archive.maxTotalBytes";
+    private static final String MAX_TOTAL_BYTES_ENV = "AVOGADOR_ARCHIVE_MAX_TOTAL_BYTES";
 
     private SafeArchiveExtractor() {
     }
@@ -33,7 +39,7 @@ public final class SafeArchiveExtractor {
     }
 
     public static void extractZip(File archive, File destination) throws IOException {
-        extractZip(archive, destination, DEFAULT_LIMITS);
+        extractZip(archive, destination, configuredLimits());
     }
 
     public static void extractZip(File archive, File destination, Limits limits) throws IOException {
@@ -48,9 +54,7 @@ public final class SafeArchiveExtractor {
             while (entries.hasMoreElements()) {
                 ZipArchiveEntry entry = entries.nextElement();
                 entryCount = countEntry(entryCount, limits);
-                if (entry.isUnixSymlink()) {
-                    throw new IOException("Symbolic links are not allowed in archives");
-                }
+                validateZipEntryType(entry);
 
                 Path target = resolveEntryPath(destinationRoot, entry.getName());
                 if (entry.isDirectory()) {
@@ -68,11 +72,11 @@ public final class SafeArchiveExtractor {
     }
 
     public static void extractTar(File archive, File destination) throws IOException {
-        extractTar(archive, destination, false, DEFAULT_LIMITS);
+        extractTar(archive, destination, false, configuredLimits());
     }
 
     public static void extractTarGz(File archive, File destination) throws IOException {
-        extractTar(archive, destination, true, DEFAULT_LIMITS);
+        extractTar(archive, destination, true, configuredLimits());
     }
 
     public static void extractTarGz(File archive, File destination, Limits limits) throws IOException {
@@ -130,6 +134,68 @@ public final class SafeArchiveExtractor {
         return nextCount;
     }
 
+    private static void validateZipEntryType(ZipArchiveEntry entry) throws IOException {
+        if (entry.isUnixSymlink()) {
+            throw new IOException("Symbolic links are not allowed in archives");
+        }
+        int fileType = entry.getUnixMode() & 0170000;
+        if (fileType == 0 || fileType == 0100000) {
+            return;
+        }
+        if (fileType == 0040000 && entry.isDirectory()) {
+            return;
+        }
+        throw new IOException("Unsupported archive entry type: " + entry.getName());
+    }
+
+    private static Limits configuredLimits() {
+        return new Limits(
+                configuredInt(MAX_ENTRIES_PROPERTY, MAX_ENTRIES_ENV, DEFAULT_LIMITS.maxEntries()),
+                configuredLong(MAX_ENTRY_BYTES_PROPERTY, MAX_ENTRY_BYTES_ENV, DEFAULT_LIMITS.maxEntryBytes()),
+                configuredLong(MAX_TOTAL_BYTES_PROPERTY, MAX_TOTAL_BYTES_ENV, DEFAULT_LIMITS.maxTotalBytes())
+        );
+    }
+
+    private static int configuredInt(String propertyName, String envName, int defaultValue) {
+        String value = configuredValue(propertyName, envName);
+        if (value == null) {
+            return defaultValue;
+        }
+        try {
+            int parsed = Integer.parseInt(value);
+            if (parsed <= 0) {
+                throw new IllegalArgumentException("Archive limit " + propertyName + " must be positive: " + value);
+            }
+            return parsed;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid archive limit " + propertyName + ": " + value, e);
+        }
+    }
+
+    private static long configuredLong(String propertyName, String envName, long defaultValue) {
+        String value = configuredValue(propertyName, envName);
+        if (value == null) {
+            return defaultValue;
+        }
+        try {
+            long parsed = Long.parseLong(value);
+            if (parsed <= 0) {
+                throw new IllegalArgumentException("Archive limit " + propertyName + " must be positive: " + value);
+            }
+            return parsed;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid archive limit " + propertyName + ": " + value, e);
+        }
+    }
+
+    private static String configuredValue(String propertyName, String envName) {
+        String value = System.getProperty(propertyName);
+        if (value == null || value.isBlank()) {
+            value = System.getenv(envName);
+        }
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private static Path resolveEntryPath(Path destinationRoot, String entryName) throws IOException {
         if (entryName == null || entryName.isEmpty()) {
             throw new IOException("Archive entry has an empty name");
@@ -168,7 +234,9 @@ public final class SafeArchiveExtractor {
 
     private static long copyEntry(InputStream input, Path target, byte[] buffer, Limits limits, long totalBytes) throws IOException {
         long written = 0;
+        boolean created = false;
         try (OutputStream output = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            created = true;
             int read;
             while ((read = input.read(buffer)) != -1) {
                 written += read;
@@ -181,7 +249,9 @@ public final class SafeArchiveExtractor {
                 output.write(buffer, 0, read);
             }
         } catch (IOException | RuntimeException e) {
-            Files.deleteIfExists(target);
+            if (created) {
+                Files.deleteIfExists(target);
+            }
             throw e;
         }
         return totalBytes + written;
