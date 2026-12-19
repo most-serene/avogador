@@ -4,14 +4,8 @@ const getBasePath = () => {
   const configuredBase = (
     import.meta.env.VITE_REACT_BASE_URL as string | undefined
   )?.trim();
-  if (
-    configuredBase === undefined ||
-    configuredBase === "" ||
-    configuredBase === "/"
-  ) {
-    return "";
-  }
-  return `/${configuredBase.replace(/^\/+|\/+$/g, "")}`;
+  const normalizedBase = configuredBase?.replace(/^\/+|\/+$/g, "") ?? "";
+  return normalizedBase === "" ? "" : `/${normalizedBase}`;
 };
 
 export const getJoinLink = (course: UserCourseDetail) => {
