@@ -3,6 +3,7 @@ package eu.mostserene.avogador.courseservice.services;
 import eu.mostserene.avogador.courseservice.courses.Course;
 import eu.mostserene.avogador.courseservice.courses.CourseRepository;
 import eu.mostserene.avogador.courseservice.courses.CourseServiceImpl;
+import eu.mostserene.avogador.courseservice.utils.NotFoundException;
 import eu.mostserene.avogador.courseservice.utils.ProfileManager;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -54,26 +55,50 @@ public class CourseServiceTests {
             var result = courseService.createCourse(hackedCourse);
             assertFalse(result.getIsArchived());
         }
+
+        @Test
+        void existingIdAndFieldsFromRequestAreNotPersisted() throws Exception {
+            var request = new Course("original", "2023/2024", false);
+            Field id = request.getClass().getDeclaredField("id");
+            id.setAccessible(true);
+            id.set(request, UUID.fromString("00000000-0000-0000-0000-000000000001"));
+            when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+            var result = courseService.createCourse(request);
+
+            assertNotSame(request, result);
+            assertNull(result.getId());
+            assertEquals("original", result.getName());
+            assertEquals("2023/2024", result.getYear());
+            assertFalse(result.getIsArchived());
+        }
     }
 
     @Nested
     class UpdateCourse {
-        @Test
-        void isArchivedSetFalse(){
-            when(repository.save(argThat(course -> !course.getIsArchived())))
-                    .thenReturn(course);
+        private final UUID courseId = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-            var result = courseService.updateCourse(UUID.fromString("00000000-0000-0000-0000-000000000001"), course);
+        @Test
+        void copiesOnlyAllowedFieldsOntoStoredCourse() {
+            var storedCourse = new Course("stored", "2022/2023", false);
+            var request = new Course("updated", "2023/2024", true);
+            when(repository.findById(courseId)).thenReturn(Optional.of(storedCourse));
+            when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+            var result = courseService.updateCourse(courseId, request);
+
+            assertSame(storedCourse, result);
+            assertEquals("updated", result.getName());
+            assertEquals("2023/2024", result.getYear());
             assertFalse(result.getIsArchived());
         }
 
         @Test
-        void isArchivedSetTrue()  {
-            when(repository.save(argThat(course -> !course.getIsArchived())))
-                .thenReturn(course);
+        void missingStoredCourseThrowsNotFound() {
+            when(repository.findById(courseId)).thenReturn(Optional.empty());
+            var request = new Course("updated", "2023/2024", false);
 
-            var result = courseService.updateCourse(UUID.fromString("00000000-0000-0000-0000-000000000001"), hackedCourse);
-            assertFalse(result.getIsArchived());
+            assertThrows(NotFoundException.class, () -> courseService.updateCourse(courseId, request));
         }
     }
     

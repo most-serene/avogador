@@ -5,6 +5,7 @@ import eu.mostserene.avogador.courseservice.amqp.Sender;
 import eu.mostserene.avogador.courseservice.storage.StorageService;
 import eu.mostserene.avogador.courseservice.usercourses.UserCourse;
 import eu.mostserene.avogador.courseservice.usercourses.UserCourseService;
+import eu.mostserene.avogador.courseservice.utils.NotFoundException;
 import eu.mostserene.avogador.courseservice.utils.WebSocketMessage;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -55,14 +56,17 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public Course createCourse(Course course) {
-        course.setIsArchived(false);
-        return repository.save(course);
+        Course newCourse = new Course(course.getName(), course.getYear(), false);
+        return repository.save(newCourse);
     }
 
     @Override
     public Course updateCourse(UUID id, Course course) {
-        course.setIsArchived(false);
-        return repository.save(course);
+        Course storedCourse = repository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Course " + id));
+        storedCourse.setName(course.getName());
+        storedCourse.setYear(course.getYear());
+        return repository.save(storedCourse);
     }
 
     @Override
