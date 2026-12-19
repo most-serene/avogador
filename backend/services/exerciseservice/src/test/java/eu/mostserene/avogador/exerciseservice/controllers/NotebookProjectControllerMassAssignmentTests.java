@@ -33,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -93,6 +95,7 @@ class NotebookProjectControllerMassAssignmentTests {
                         .content(body))
                 .andExpect(status().isOk());
 
+        verify(notebookProjectService).updateProject(same(storedProject));
         assertEquals("New name", storedProject.getName());
         assertEquals("New description", storedProject.getDescription());
         assertEquals(true, storedProject.getCanSubmit());

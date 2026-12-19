@@ -3,6 +3,7 @@ package eu.mostserene.avogador.courseservice.services;
 import eu.mostserene.avogador.courseservice.courses.Course;
 import eu.mostserene.avogador.courseservice.courses.CourseRepository;
 import eu.mostserene.avogador.courseservice.courses.CourseServiceImpl;
+import eu.mostserene.avogador.courseservice.utils.NotFoundException;
 import eu.mostserene.avogador.courseservice.utils.ProfileManager;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -97,7 +98,7 @@ public class CourseServiceTests {
             when(repository.findById(courseId)).thenReturn(Optional.empty());
             var request = new Course("updated", "2023/2024", false);
 
-            assertThrows(Exception.class, () -> courseService.updateCourse(courseId, request));
+            assertThrows(NotFoundException.class, () -> courseService.updateCourse(courseId, request));
         }
     }
     
