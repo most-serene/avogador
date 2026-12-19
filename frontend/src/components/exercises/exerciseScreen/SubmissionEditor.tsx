@@ -75,26 +75,29 @@ const SubmissionEditor = ({
     createSubmission(exerciseId, strox.cells)
       .then((submission) => {
         setSubmissionResult(undefined);
-        subscribe(`/${submission.id}/results`, (message) => {
-          const result = JSON.parse(message.body) as SubmissionResult;
-          setSubmissionResult((prev) => {
-            const submissionResultCopy = { ...prev };
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-            if (submissionResultCopy[result.submissionId] == null) {
-              submissionResultCopy[result.submissionId] = [];
-            }
-            const index = submissionResultCopy[result.submissionId].findIndex(
-              (element) => element.id === result.id,
-            );
+        subscribe(
+          `/users/${submission.userId}/submissions/${submission.id}/results`,
+          (message) => {
+            const result = JSON.parse(message.body) as SubmissionResult;
+            setSubmissionResult((prev) => {
+              const submissionResultCopy = { ...prev };
+              // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+              if (submissionResultCopy[result.submissionId] == null) {
+                submissionResultCopy[result.submissionId] = [];
+              }
+              const index = submissionResultCopy[result.submissionId].findIndex(
+                (element) => element.id === result.id,
+              );
 
-            if (index > -1) {
-              submissionResultCopy[result.submissionId][index] = result;
-            } else {
-              submissionResultCopy[result.submissionId].push(result);
-            }
-            return submissionResultCopy;
-          });
-        })
+              if (index > -1) {
+                submissionResultCopy[result.submissionId][index] = result;
+              } else {
+                submissionResultCopy[result.submissionId].push(result);
+              }
+              return submissionResultCopy;
+            });
+          },
+        )
           .then(() => {
             // empty-function
           })

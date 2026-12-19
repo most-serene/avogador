@@ -68,7 +68,7 @@ const useWebSocket = () => {
     (topic: string, cb: (message: Message) => void) => {
       return new Promise<StompSubscription>((resolve, reject) => {
         if (isSocketConnected && websocketToken != undefined) {
-          resolve(socketClient.subscribe(topic, cb, { token: websocketToken }));
+          resolve(socketClient.subscribe(topic, cb));
         } else {
           reject(new Error("Socket not connected"));
         }

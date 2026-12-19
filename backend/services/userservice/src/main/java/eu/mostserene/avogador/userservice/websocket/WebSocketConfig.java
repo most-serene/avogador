@@ -14,13 +14,14 @@ import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.web.socket.config.annotation.*;
 
+import java.security.Principal;
 import java.util.List;
-import java.util.Objects;
 
 @Configuration
 @EnableWebSocketMessageBroker
@@ -33,7 +34,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
-        config.enableSimpleBroker("");
+        config.enableSimpleBroker("/users", "/broadcast");
         config.setApplicationDestinationPrefixes("/app");
     }
 
@@ -46,47 +47,65 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new ChannelInterceptor() {
+        registration.interceptors(clientInboundInterceptor());
+    }
 
+    ChannelInterceptor clientInboundInterceptor() {
+        return new ChannelInterceptor() {
             @Override
             public Message<?> preSend(@NonNull Message<?> message, @NonNull MessageChannel channel) {
                 StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-                assert accessor != null;
+                if (accessor == null) {
+                    return message;
+                }
 
                 try {
-                    AuthUserDTO user = getSocketUser(accessor);
-                    accessor.setUser(user.toPrincipal());
+                    if (StompCommand.CONNECT.equals(accessor.getCommand())) {
+                        AuthUserDTO user = getSocketUser(accessor);
+                        accessor.setUser(user.toPrincipal());
+                    } else {
+                        Principal principal = accessor.getUser();
+                        if (principal == null) {
+                            throw new ForbiddenException("Unauthenticated WebSocket frame");
+                        }
+                        if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
+                            authorizeSubscription(principal, accessor.getDestination());
+                        } else if (StompCommand.SEND.equals(accessor.getCommand())) {
+                            throw new ForbiddenException("Client SEND frames are not allowed");
+                        }
+                    }
                 } catch (Exception e) {
                     log.error(LoggerColors.error(e.getMessage()));
                     return null;
                 }
-
-                if (accessor.getDestination() != null) {
-                    handleChannelPermission(accessor);
-                }
                 return message;
             }
-        });
+        };
     }
 
     private AuthUserDTO getSocketUser(StompHeaderAccessor accessor) {
         List<String> nativeHeader = accessor.getNativeHeader("token");
-        if (nativeHeader == null) {
+        if (nativeHeader == null || nativeHeader.isEmpty()) {
             throw new RuntimeException("WebSocket token is missing");
         }
         return authService.decodeWebSocketToken(nativeHeader.get(0));
     }
 
-    private void handleChannelPermission(StompHeaderAccessor accessor) {
-        List<String> destination = List.of(Objects.requireNonNull(accessor.getDestination())
-                .split("/"));
-
-        if ("users".equals(destination.get(0))) {
-            String userChannelId = destination.get(1);
-            if (Objects.requireNonNull(accessor.getUser()).getName().equals(userChannelId)) {
-                throw new ForbiddenException(accessor.getUser().getName() + " tried subscribing to " + destination);
-            }
+    private void authorizeSubscription(Principal principal, String destination) {
+        if (destination == null) {
+            throw new ForbiddenException("WebSocket destination is missing");
         }
+
+        String userId = principal.getName();
+        if ("/broadcast".equals(destination) || isOwnUserDestination(destination, userId)) {
+            return;
+        }
+        throw new ForbiddenException(userId + " tried subscribing to " + destination);
+    }
+
+    private boolean isOwnUserDestination(String destination, String userId) {
+        String userPrefix = "/users/" + userId;
+        return userPrefix.equals(destination) || destination.startsWith(userPrefix + "/");
     }
 
 }

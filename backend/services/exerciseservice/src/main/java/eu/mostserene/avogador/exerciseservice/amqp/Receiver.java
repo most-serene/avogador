@@ -139,7 +139,8 @@ public class Receiver {
 
             submissionResultDto.setOutput(null);
 
-            sender.send("users", "users.notify.socket", new WebSocketMessage("/" + submissionResultDto.getSubmissionId() + "/results",
+            sender.send("users", "users.notify.socket", new WebSocketMessage("/users/" + submission.getUserId()
+                    + "/submissions/" + submission.getId() + "/results",
                     mapper.writeValueAsString(submissionResultDto)
             ));
         } catch (IOException e) {
@@ -170,7 +171,8 @@ public class Receiver {
         ));
 
         try {
-            sender.send("users", "users.notify.socket", new WebSocketMessage("/" + projectSubmission.getId() + "/status",
+            sender.send("users", "users.notify.socket", new WebSocketMessage("/users/" + projectSubmission.getUserId()
+                    + "/submissions/" + projectSubmission.getId() + "/status",
                     mapper.writeValueAsString(projectSubmission)
             ));
         } catch (JsonProcessingException e) {
@@ -195,7 +197,8 @@ public class Receiver {
             ProjectSubmission projectSubmission = projectSubmissionService
                     .setProjectSubmissionStatus(projectSubmissionResultDto.getId(), projectSubmissionResultDto.getStatus());
 
-            sender.send("users", "users.notify.socket", new WebSocketMessage("/" + projectSubmission.getId() + "/status",
+            sender.send("users", "users.notify.socket", new WebSocketMessage("/users/" + projectSubmission.getUserId()
+                    + "/submissions/" + projectSubmission.getId() + "/status",
                     mapper.writeValueAsString(projectSubmission)
             ));
         } catch (Exception e) {
