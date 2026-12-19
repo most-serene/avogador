@@ -31,7 +31,9 @@ const useCourseService = () => {
     useCallback(
       async (course: Course, joinCode: string) => {
         try {
-          await avogadorApi.put(`/courses/${course.id}/join/${joinCode}`);
+          await avogadorApi.put(
+            `/courses/${course.id}/join/${encodeURIComponent(joinCode)}`,
+          );
           return true;
         } catch (e) {
           console.log(e);
