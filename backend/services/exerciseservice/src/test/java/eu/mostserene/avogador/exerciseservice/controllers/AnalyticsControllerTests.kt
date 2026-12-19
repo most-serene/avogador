@@ -11,6 +11,7 @@ import eu.mostserene.avogador.exerciseservice.exercises.ExerciseService
 import eu.mostserene.avogador.exerciseservice.exercises.codingexercises.CodingExerciseService
 import eu.mostserene.avogador.exerciseservice.submissionresults.SubmissionStatus
 import eu.mostserene.avogador.exerciseservice.trials.TrialService
+import eu.mostserene.avogador.exerciseservice.utils.NotFoundException
 import eu.mostserene.avogador.exerciseservice.utils.ProfileManager
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -25,7 +26,9 @@ import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import java.util.Optional
+import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @WebMvcTest(AnalyticsController::class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -93,6 +96,23 @@ class AnalyticsControllerTests : AbstractControllerTests() {
             }.andExpect {
                 status { isBadRequest() }
             }
+        }
+
+        @Test
+        fun `(404) missing exercise reports exercise id`() {
+            val missingExerciseId = UUID.fromString("00000000-0000-0000-0000-000000000099")
+
+            val result = mvc.get("/public/analytics/trials/${practice.id}/exercises/$missingExerciseId/results") {
+                header("User", professorHeader)
+            }.andDo {
+                print()
+            }.andExpect {
+                status { isNotFound() }
+            }.andReturn()
+
+            val exception = result.resolvedException
+            assertTrue(exception is NotFoundException)
+            assertEquals("Exercise with id: $missingExerciseId not found", exception.message)
         }
     }
 }
