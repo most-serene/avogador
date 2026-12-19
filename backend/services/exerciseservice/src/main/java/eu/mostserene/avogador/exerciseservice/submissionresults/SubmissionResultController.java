@@ -84,7 +84,7 @@ public class SubmissionResultController {
                 .map(userTrial -> {
                     var submission = submissionService.getLatestSubmissionFromExerciseAndUserId(exercise, userTrial.getUserId());
                     if (submission.isEmpty()) {
-                        return new SubmissionResultSummary();
+                        return new SubmissionResultSummary(userTrial.getUserId(), exercise.getId());
                     }
                     var results = submissionResultService.getResultsFromSubmission(submission.get());
                     return new SubmissionResultSummary(submission.get(), results);
@@ -157,8 +157,10 @@ public class SubmissionResultController {
         private UUID exerciseId;
         private SubmissionStatusSummary status;
 
-        public SubmissionResultSummary() {
-            status = SubmissionStatusSummary.MISSING;
+        public SubmissionResultSummary(UUID userId, UUID exerciseId) {
+            this.status = SubmissionStatusSummary.MISSING;
+            this.userId = userId;
+            this.exerciseId = exerciseId;
         }
 
         public SubmissionResultSummary(Submission submission, List<SubmissionResult> result) {
