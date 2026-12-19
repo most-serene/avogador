@@ -8,11 +8,10 @@ import eu.mostserene.avogador.executorservice.executor.SandboxesUtils;
 import eu.mostserene.avogador.executorservice.executor.TLEDetector;
 import eu.mostserene.avogador.executorservice.submission.CodingSubmission;
 import eu.mostserene.avogador.executorservice.utils.LoggerColors;
+import eu.mostserene.avogador.executorservice.utils.SafeArchiveExtractor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.tuple.Pair;
-import org.rauschig.jarchivelib.Archiver;
-import org.rauschig.jarchivelib.ArchiverFactory;
 
 import java.io.File;
 import java.io.IOException;
@@ -100,8 +99,7 @@ public class CLang implements Language {
         File target = new File(sourceCode.getParentFile() + "/program.tar");
         FileUtils.copyInputStreamToFile(inputStream, target);
 
-        Archiver archiver = ArchiverFactory.createArchiver("tar");
-        archiver.extract(target, new File(target.getParentFile() + "/program"));
+        SafeArchiveExtractor.extractTar(target, new File(target.getParentFile() + "/program"));
 
         return Pair.of(new File(sourceCode.getParent() + "/program/execution"), compilerOutputStream);
     }

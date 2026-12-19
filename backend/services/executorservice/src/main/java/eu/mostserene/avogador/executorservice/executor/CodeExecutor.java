@@ -21,14 +21,13 @@ import eu.mostserene.avogador.executorservice.submission.SubmissionResult;
 import eu.mostserene.avogador.executorservice.submission.SubmissionStatus;
 import eu.mostserene.avogador.executorservice.utils.LoggerColors;
 import eu.mostserene.avogador.executorservice.utils.LoggerUtils;
+import eu.mostserene.avogador.executorservice.utils.SafeArchiveExtractor;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.tuple.Pair;
-import org.rauschig.jarchivelib.Archiver;
-import org.rauschig.jarchivelib.ArchiverFactory;
 import org.reflections.Reflections;
 import org.reflections.util.ConfigurationBuilder;
 import org.springframework.core.env.Environment;
@@ -194,9 +193,8 @@ public class CodeExecutor {
             File code = storageService.fetchAndSaveSubmissionCode(codingSubmission);
             File testcases = storageService.fetchAndSaveTestcases(codingSubmission);
 
-            Archiver archiver = ArchiverFactory.createArchiver("tar", "gz");
-            archiver.extract(code, new File(code.getParentFile() + "/code"));
-            archiver.extract(testcases, new File(testcases.getParentFile() + "/testcases"));
+            SafeArchiveExtractor.extractTarGz(code, new File(code.getParentFile() + "/code"));
+            SafeArchiveExtractor.extractTarGz(testcases, new File(testcases.getParentFile() + "/testcases"));
 
             Pair<File, String> compiled = compile(new File(code.getParentFile() + "/code/" + codingSubmission.getFilename()));
 
@@ -400,8 +398,7 @@ public class CodeExecutor {
             File archive = storageService.fetchAndSaveProject(projectSubmission);
             File projectFolder = new File(archive.getParentFile() + "/project");
 
-            Archiver archiver = ArchiverFactory.createArchiver("tar", "gz");
-            archiver.extract(archive, projectFolder);
+            SafeArchiveExtractor.extractTarGz(archive, projectFolder);
 
             Pair<ProjectSubmissionStatus, File> runOutput = runNotebook(projectSubmission, projectFolder);
             storageService.uploadNotebookExecutionLog(projectSubmission, new File(submissionFolder + "/exec.out"));
