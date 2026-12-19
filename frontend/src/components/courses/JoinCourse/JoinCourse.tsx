@@ -7,7 +7,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import useCourseService from "@courses/hooks/useCourseService";
 import { UserCourseDetail } from "@courses/types";
@@ -25,17 +25,24 @@ const JoinCourse = () => {
   const [course, setCourse] = useState<UserCourseDetail>();
   const [error, setError] = useState<boolean>(false);
   const globalErrorSetter = useGlobalErrorSetter();
+  const [joinCode, setJoinCode] = useState<string>("");
 
-  const joinCode = useMemo<string>(() => {
-    const code = searchParams.get("code");
-    return code ?? "";
-  }, [searchParams]);
+  useEffect(() => {
+    const codeFromUrl = searchParams.get("code");
+    if (codeFromUrl === null) return;
+
+    setJoinCode(codeFromUrl);
+    const nextSearchParams = new URLSearchParams(searchParams);
+    nextSearchParams.delete("code");
+    setSearchParams(nextSearchParams, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const joinHandler = () => {
     if (course === undefined) return;
     joinCourse(course, joinCode)
       .then((res) => {
         if (res) {
+          setJoinCode("");
           enqueueSnackbar(`You joined ${course.name} successfully!`, {
             variant: "success",
           });
@@ -90,9 +97,7 @@ const JoinCourse = () => {
             label="Join code"
             onChange={(event) => {
               setError(false);
-              setSearchParams({
-                code: event.target.value,
-              });
+              setJoinCode(event.target.value);
             }}
           />
         </Stack>
