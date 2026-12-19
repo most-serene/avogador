@@ -5,15 +5,26 @@ import { MicroService } from "@structure/StatusPage/types";
 export const useStatusService = () => {
   const avogadorApi = useAvogadorApi();
 
-  const getMicroservicesStatus = useCallback(async () => {
-    const { data }: { data: MicroService[] } = await avogadorApi.get("/status");
-    return data;
-  }, [avogadorApi]);
+  const getMicroservicesStatus = useCallback(
+    async (signal?: AbortSignal) => {
+      const { data }: { data: MicroService[] } = await avogadorApi.get(
+        "/status",
+        { signal },
+      );
+      return data;
+    },
+    [avogadorApi],
+  );
 
-  const getBackendVersion = useCallback(async () => {
-    const { data: version }: { data: string } = await avogadorApi.get("/");
-    return version;
-  }, [avogadorApi]);
+  const getBackendVersion = useCallback(
+    async (signal?: AbortSignal) => {
+      const { data: version }: { data: string } = await avogadorApi.get("/", {
+        signal,
+      });
+      return version;
+    },
+    [avogadorApi],
+  );
 
   return {
     getMicroservicesStatus,
