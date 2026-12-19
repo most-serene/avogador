@@ -30,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.UUID;
 
 @Slf4j
@@ -163,8 +164,7 @@ public class Receiver {
         Strox strox = ExerciseStorageImpl.of(submissionDTO.getCourseId(), submissionDTO.getTrialId(), submissionDTO.getExerciseId())
                 .getSubmissionStrox(submissionDTO.getSubmissionId())
                 .orElseThrow(RuntimeException::new);
-        strox.getOutputs().put(submissionDTO.getTestcaseId(), submissionDTO.getExecutionOutput());
-        stroxStorage.saveToFile(strox);
+        stroxStorage.saveSubmissionOutput(Path.of(strox.getPath()), submissionDTO.getTestcaseId(), submissionDTO.getExecutionOutput());
     }
 
     @RabbitListener(bindings = @QueueBinding(

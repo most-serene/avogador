@@ -31,12 +31,26 @@ public class SubmissionController {
                                                     @PathVariable UUID exerciseId, @RequestBody List<UUID> submissionIds) {
 
         ExerciseStorage exerciseStorage = ExerciseStorageImpl.of(courseId, trialId, exerciseId);
-
-        Resource tarResource = new FileSystemResource(exerciseStorage.getSubmissionsCode(submissionIds));
-
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"submissions.tar.gz\"")
-                .body(tarResource);
+        File archive = exerciseStorage.getSubmissionsCode(submissionIds);
+        try {
+            InputStream archiveStream = Files.newInputStream(archive.toPath(), StandardOpenOption.DELETE_ON_CLOSE);
+            InputStream cleanupStream = new FilterInputStream(archiveStream) {
+                @Override
+                public void close() throws IOException {
+                    try {
+                        super.close();
+                    } finally {
+                        FileUtils.deleteQuietly(archive.toPath().getParent().toFile());
+                    }
+                }
+            };
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"submissions.tar.gz\"")
+                    .body(new InputStreamResource(cleanupStream));
+        } catch (IOException e) {
+            FileUtils.deleteQuietly(archive.toPath().getParent().toFile());
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Cannot read submissions archive");
+        }
     }
 
     @GetMapping("/{submissionId}/source")
@@ -47,18 +61,25 @@ public class SubmissionController {
         File submissionCode = exerciseStorage.getSubmissionCode(submissionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission " + submissionId + " code not found"));
 
-        InputStream inputStream = null;
         try {
-            inputStream = Files.newInputStream(submissionCode.toPath(), StandardOpenOption.DELETE_ON_CLOSE);
+            InputStream inputStream = Files.newInputStream(submissionCode.toPath(), StandardOpenOption.DELETE_ON_CLOSE);
+            InputStream cleanupStream = new FilterInputStream(inputStream) {
+                @Override
+                public void close() throws IOException {
+                    try {
+                        super.close();
+                    } finally {
+                        FileUtils.deleteQuietly(submissionCode.toPath().getParent().toFile());
+                    }
+                }
+            };
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"submission.tar.gz\"")
+                    .body(new InputStreamResource(cleanupStream));
         } catch (IOException e) {
+            FileUtils.deleteQuietly(submissionCode.toPath().getParent().toFile());
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Submission " + submissionId + " an internal server error has occurred while exporting the code ");
         }
-
-        InputStreamResource inputStreamResource = new InputStreamResource(inputStream);
-        FileUtils.deleteQuietly(submissionCode);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"submission.tar.gz\"")
-                .body(inputStreamResource);
     }
 
     @GetMapping("/{submissionId}/strox")
