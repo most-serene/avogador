@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @RestController
@@ -67,9 +68,9 @@ public class AnalyticsController {
         userCourseService.getCourseCollaborator(trial.getCourseId(), user)
                 .orElseThrow(NotFoundException::new);
         var exercise = codingExerciseService.getCodingExercise(exerciseId)
-                .orElseThrow(() -> new NotFoundException("Exercise with id: " + trialId));
+                .orElseThrow(() -> new NotFoundException("Exercise with id: " + exerciseId));
 
-        if (exercise.getTrial().getId() != trialId) {
+        if (!Objects.equals(exercise.getTrial().getId(), trialId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Exercise does not belong to the specified Trial");
         }
 
