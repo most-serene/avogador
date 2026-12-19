@@ -126,10 +126,11 @@ public class ExerciseStorageImpl implements ExerciseStorage {
             Files.writeString(sourceDir.resolve(submission.getSourceFileName()), sourceCode);
             return Optional.of(CompressionUtils.createTarGzipFolder(sourceDir));
         } catch (IOException e) {
-            if (tempRoot != null) {
-                FileUtils.deleteQuietly(tempRoot.toFile());
-            }
+            deleteTempDirectory(tempRoot);
             return Optional.empty();
+        } catch (RuntimeException e) {
+            deleteTempDirectory(tempRoot);
+            throw e;
         }
     }
 
@@ -263,10 +264,11 @@ public class ExerciseStorageImpl implements ExerciseStorage {
 
             return CompressionUtils.createTarGzipFolder(exportingDir);
         } catch (IOException e) {
-            if (tempRoot != null) {
-                FileUtils.deleteQuietly(tempRoot.toFile());
-            }
+            deleteTempDirectory(tempRoot);
             throw new RuntimeException(e);
+        } catch (RuntimeException e) {
+            deleteTempDirectory(tempRoot);
+            throw e;
         }
     }
 
@@ -284,5 +286,11 @@ public class ExerciseStorageImpl implements ExerciseStorage {
     public Optional<File> getSimilarityReport() {
         File archive = new File(get() + "/similarity.json");
         return archive.exists() ? Optional.of(archive) : Optional.empty();
+    }
+
+    private static void deleteTempDirectory(Path tempRoot) {
+        if (tempRoot != null) {
+            FileUtils.deleteQuietly(tempRoot.toFile());
+        }
     }
 }

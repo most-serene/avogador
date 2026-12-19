@@ -28,7 +28,8 @@ public class StroxStorageImpl implements StroxStorage {
             if (parent != null) {
                 Files.createDirectories(parent);
             }
-            tempFile = Files.createTempFile(parent, target.getFileName().toString(), ".tmp");
+            Path tempDirectory = parent != null ? parent : Path.of(".").toAbsolutePath().normalize();
+            tempFile = Files.createTempFile(tempDirectory, target.getFileName().toString(), ".tmp");
             Files.writeString(tempFile, content);
             try {
                 Files.move(tempFile, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);

@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,6 +35,20 @@ class StroxStorageImplTests {
         assertEquals("Main.java", loaded.getSourceFileName());
         try (var files = Files.list(target.getParent())) {
             assertFalse(files.anyMatch(path -> path.getFileName().toString().endsWith(".tmp")));
+        }
+    }
+
+    @Test
+    void saveToFileHandlesRelativeTargetWithoutParent() throws Exception {
+        StroxStorageImpl storage = new StroxStorageImpl();
+        Path relativeTarget = Path.of("relative-" + UUID.randomUUID() + ".strox");
+        try {
+            storage.saveToFile(new Strox("Main.java", new ArrayList<>(), relativeTarget.toString()));
+
+            assertTrue(Files.exists(relativeTarget));
+            assertEquals("Main.java", storage.loadFromFile(relativeTarget).orElseThrow().getSourceFileName());
+        } finally {
+            Files.deleteIfExists(relativeTarget);
         }
     }
 
