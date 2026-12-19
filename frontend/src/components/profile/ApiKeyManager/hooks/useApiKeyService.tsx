@@ -48,7 +48,9 @@ const useApiKeyService = () => {
 
   const deleteUserApiKey = useCallback(
     (user: User, keyName: string) => {
-      return avogadorApi.delete(`/users/${user.id}/api-key/${keyName}`);
+      return avogadorApi.delete(
+        `/users/${user.id}/api-key/${encodeURIComponent(keyName)}`,
+      );
     },
     [avogadorApi],
   );

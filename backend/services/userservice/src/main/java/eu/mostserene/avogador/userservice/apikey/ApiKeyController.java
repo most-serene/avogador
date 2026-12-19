@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.UUID;
 
@@ -56,15 +57,33 @@ public class ApiKeyController {
     private String generateApiKey(@RequestHeader(name = "User") AuthUserDTO user, @PathVariable UUID userId, @RequestBody ApiKeyName apiKeyName) {
         user.requireId(userId).orElseThrow(() -> new ForbiddenException(user));
 
-        if (apiKeyName.getName().split("\\s+").length > 1) {
-            throw new BadRequestException("ApiKey name cannot contain spaces");
+        String name = apiKeyName.getName();
+        if (name == null || name.isBlank() || name.length() > 100 || !name.matches("^[A-Za-z0-9._-]+$")) {
+            throw new BadRequestException("ApiKey name must be 1-100 characters and contain only letters, digits, '.', '_' or '-'");
         }
 
-        return apiKeyService.generateApiKey(
-                userService.getUserById(user.getId())
-                        .orElseThrow(() -> new NotFoundException(userId.toString())),
-                apiKeyName.getName(), apiKeyName.getExpiration()
-        );
+        var owner = userService.getUserById(user.getId())
+                .orElseThrow(() -> new NotFoundException(userId.toString()));
+
+        Timestamp expiration = parseExpiration(apiKeyName.getExpiration());
+
+        return apiKeyService.generateApiKey(owner, name, expiration);
+    }
+
+    private Timestamp parseExpiration(String expirationValue) {
+        if (expirationValue == null || expirationValue.isBlank()) {
+            throw new BadRequestException("ApiKey expiration is required");
+        }
+        final Timestamp expiration;
+        try {
+            expiration = Timestamp.from(Instant.parse(expirationValue));
+        } catch (DateTimeParseException e) {
+            throw new BadRequestException("ApiKey expiration must be a valid ISO-8601 timestamp");
+        }
+        if (!expiration.after(Timestamp.from(Instant.now()))) {
+            throw new BadRequestException("ApiKey expiration must be in the future");
+        }
+        return expiration;
     }
 
     /**
@@ -93,8 +112,16 @@ public class ApiKeyController {
             return name;
         }
 
-        public Timestamp getExpiration() {
-            return Timestamp.from(Instant.parse(expiration));
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        public String getExpiration() {
+            return expiration;
+        }
+
+        public void setExpiration(String expiration) {
+            this.expiration = expiration;
         }
     }
 }

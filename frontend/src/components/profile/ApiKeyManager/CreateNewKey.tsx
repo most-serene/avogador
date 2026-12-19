@@ -20,8 +20,13 @@ const isValid: (name?: string, expiration?: Date) => boolean = (
   );
 };
 
+const keyNamePattern = /^[A-Za-z0-9._-]+$/;
+
 const isNameValid: (name?: string) => boolean = (name?: string) => {
-  return name === undefined || (name.split(" ").length == 1 && name !== "");
+  return (
+    name === undefined ||
+    (name.length > 0 && name.length <= 100 && keyNamePattern.test(name))
+  );
 };
 
 const CreateNewKey = ({
