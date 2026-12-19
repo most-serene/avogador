@@ -1,4 +1,4 @@
-import React, { lazy, useMemo, useState } from "react";
+import React, { lazy, useEffect, useMemo, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import {
   Backdrop,
@@ -53,6 +53,17 @@ const ExerciseSettingsStepper = ({
   const [testcases] = useAtom(testcasesAtom);
   const [creationStatus, setCreationStatus] = useState("");
   const [creationPercentage, setCreationPercentage] = useState(0);
+  const navigationTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+
+  useEffect(() => {
+    return () => {
+      if (navigationTimeout.current !== undefined) {
+        clearTimeout(navigationTimeout.current);
+      }
+    };
+  }, []);
 
   const steps = useMemo(
     () => [
@@ -105,7 +116,7 @@ const ExerciseSettingsStepper = ({
   const handleCreate = () => {
     handleComplete(setCreationPercentage, setCreationStatus)
       .then(() => {
-        setTimeout(() => {
+        navigationTimeout.current = setTimeout(() => {
           setCreationStatus("");
           navigate(`/trials/${exercise.trialId}`);
         }, 2000); // TODO: remove this delay after fixing rabbit waiting
