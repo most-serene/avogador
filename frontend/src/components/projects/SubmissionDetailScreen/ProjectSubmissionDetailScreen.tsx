@@ -165,6 +165,8 @@ const ProjectSubmissionDetailScreen = () => {
                   style={{ borderRadius: "8px" }}
                   title="submission-output"
                   srcDoc={outputHtml}
+                  sandbox=""
+                  referrerPolicy="no-referrer"
                   id="iframe"
                 />
               )}

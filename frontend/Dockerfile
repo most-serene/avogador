@@ -37,6 +37,7 @@ ENV NODE_ENV production
 FROM nginx AS staging
 COPY --from=develop /app/dist /usr/share/nginx/html
 COPY ./nginx.conf /etc/nginx/conf.d/default.conf
+COPY ./security-headers.conf /etc/nginx/avogador-security-headers.conf
 CMD ["nginx", "-g", "daemon off;"]
 
 FROM develop AS obfuscated
@@ -46,4 +47,5 @@ RUN yarn run obfuscate -- $OBFUSCATE_DIRECTIVE
 FROM nginx AS production
 COPY --from=develop /app/dist /usr/share/nginx/html
 COPY ./nginx.conf /etc/nginx/conf.d/default.conf
+COPY ./security-headers.conf /etc/nginx/avogador-security-headers.conf
 CMD ["nginx", "-g", "daemon off;"]
