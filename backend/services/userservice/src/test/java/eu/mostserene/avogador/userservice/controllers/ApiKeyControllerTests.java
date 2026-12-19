@@ -138,6 +138,39 @@ public class ApiKeyControllerTests {
         }
 
         @Test
+        public void blankName_get400() throws Exception {
+            mvc.perform(post("/public/users/00000000-0000-0000-0000-000000000001/api-key")
+                            .header("User", student1Header)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\": \"   \", \"expiration\": \"2099-04-20T11:00:00Z\"}"))
+                    .andDo(print())
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        public void nameLongerThan100Characters_get400() throws Exception {
+            String longName = "a".repeat(101);
+            mvc.perform(post("/public/users/00000000-0000-0000-0000-000000000001/api-key")
+                            .header("User", student1Header)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\": \"" + longName + "\", \"expiration\": \"2099-04-20T11:00:00Z\"}"))
+                    .andDo(print())
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        public void dotOnlyNames_get400() throws Exception {
+            for (String dotName : new String[]{".", "..", "..."}) {
+                mvc.perform(post("/public/users/00000000-0000-0000-0000-000000000001/api-key")
+                                .header("User", student1Header)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"name\": \"" + dotName + "\", \"expiration\": \"2099-04-20T11:00:00Z\"}"))
+                        .andDo(print())
+                        .andExpect(status().isBadRequest());
+            }
+        }
+
+        @Test
         public void malformedExpiration_get400() throws Exception {
             when(userService.getUserById(any()))
                     .thenReturn(Optional.of(student1));

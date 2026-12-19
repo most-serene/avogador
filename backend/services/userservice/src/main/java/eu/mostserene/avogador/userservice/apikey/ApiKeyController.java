@@ -58,8 +58,9 @@ public class ApiKeyController {
         user.requireId(userId).orElseThrow(() -> new ForbiddenException(user));
 
         String name = apiKeyName.getName();
-        if (name == null || name.isBlank() || name.length() > 100 || !name.matches("^[A-Za-z0-9._-]+$")) {
-            throw new BadRequestException("ApiKey name must be 1-100 characters and contain only letters, digits, '.', '_' or '-'");
+        if (name == null || name.isBlank() || name.length() > 100
+                || !name.matches("^[A-Za-z0-9._-]+$") || name.matches("^\\.+$")) {
+            throw new BadRequestException("ApiKey name must be 1-100 characters, contain only letters, digits, '.', '_' or '-', and must not consist only of dots");
         }
 
         var owner = userService.getUserById(user.getId())

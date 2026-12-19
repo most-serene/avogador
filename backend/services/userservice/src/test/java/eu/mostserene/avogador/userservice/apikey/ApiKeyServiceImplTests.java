@@ -14,9 +14,11 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,5 +54,14 @@ class ApiKeyServiceImplTests {
         assertEquals(Hashing.sha256().hashString(first, StandardCharsets.UTF_8).toString(), savedFirst.getKeyHash());
         assertEquals("first", savedFirst.getName());
         assertEquals(user, savedFirst.getUser());
+    }
+
+    @Test
+    void generateApiKeyRejectsDuplicateName() {
+        Timestamp expiration = Timestamp.from(Instant.now().plusSeconds(3600));
+        when(repository.findByUserAndName(user, "duplicate")).thenReturn(Optional.of(new ApiKey()));
+
+        assertThrows(AlreadyExistingKeyException.class, () -> service.generateApiKey(user, "duplicate", expiration));
+        verify(repository, never()).save(any());
     }
 }
