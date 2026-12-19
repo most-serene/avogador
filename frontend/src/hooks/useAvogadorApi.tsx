@@ -1,44 +1,77 @@
-import axios, { AxiosError } from "axios";
-import { atom, useAtom } from "jotai";
-import { useGlobalErrorSetter } from "@components/error/GlobalErrorState";
+import axios, { AxiosError, isCancel } from "axios";
+import { atom, getDefaultStore, useAtom } from "jotai";
+import { globalErrorAtom } from "@components/error/GlobalErrorState";
 import userAtom from "@authentication/userAtom.ts";
 
-const avogadorApiClientAtom = atom(() => {
-  const client = axios.create({
-    baseURL: `${import.meta.env.VITE_AVOGADOR_BACKEND_API_ADDRESS}`,
-    withCredentials: true,
-  });
+const DEFAULT_TIMEOUT_MS = 30_000;
+const MAX_GET_RETRIES = 2;
+const RETRY_BASE_DELAY_MS = 300;
 
-  const storedCSRF = localStorage.getItem("Jwt-CSRF-Hash");
-  if (storedCSRF !== null) {
-    client.defaults.headers.common["Jwt-CSRF-Hash"] = storedCSRF;
-  }
+type RetryableRequestConfig = NonNullable<AxiosError["config"]> & {
+  _retryCount?: number;
+};
 
-  return client;
+const wait = (milliseconds: number) =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+const avogadorApiClient = axios.create({
+  baseURL: `${import.meta.env.VITE_AVOGADOR_BACKEND_API_ADDRESS}`,
+  withCredentials: true,
+  timeout: DEFAULT_TIMEOUT_MS,
 });
+
+const storedCSRF = localStorage.getItem("Jwt-CSRF-Hash");
+if (storedCSRF !== null) {
+  avogadorApiClient.defaults.headers.common["Jwt-CSRF-Hash"] = storedCSRF;
+}
+
+avogadorApiClient.interceptors.response.use(
+  (response) => {
+    if (response.data instanceof Object) {
+      handleDates(response.data);
+    }
+    return response;
+  },
+  async (error: AxiosError) => {
+    const config = error.config as RetryableRequestConfig | undefined;
+    if (config === undefined) {
+      throw error;
+    }
+    const status = error.response?.status;
+    const isCanceled = isCancel(error) || error.code === "ERR_CANCELED";
+    const isTimeout = error.code === "ECONNABORTED";
+    const isIdempotentGet = config.method?.toLowerCase() === "get";
+    const isRetryable =
+      isIdempotentGet &&
+      !isCanceled &&
+      !isTimeout &&
+      (error.response == null || status === 429 || (status ?? 0) >= 500);
+
+    if (isRetryable) {
+      const retryCount = config._retryCount ?? 0;
+      if (retryCount < MAX_GET_RETRIES) {
+        config._retryCount = retryCount + 1;
+        await wait(RETRY_BASE_DELAY_MS * 2 ** retryCount);
+        if (config.signal?.aborted === true) {
+          throw error;
+        }
+        return avogadorApiClient.request(config);
+      }
+    }
+
+    if (status != null && status >= 500) {
+      getDefaultStore().set(globalErrorAtom, error);
+    } else if (status === 401) {
+      getDefaultStore().set(userAtom, null);
+    }
+    throw error;
+  },
+);
+
+const avogadorApiClientAtom = atom(() => avogadorApiClient);
 
 export const useAvogadorApi = () => {
   const [avogadorApi] = useAtom(avogadorApiClientAtom);
-  const globalErrorSetter = useGlobalErrorSetter();
-  const [, setUser] = useAtom(userAtom);
-
-  avogadorApi.interceptors.response.use(
-    (response) => {
-      if (response.data instanceof Object) {
-        handleDates(response.data);
-      }
-      return response;
-    },
-    (error: AxiosError) => {
-      if (error.response && error.response.status >= 500) {
-        globalErrorSetter(error);
-      } else if (error.response && error.response.status === 401) {
-        setUser(null);
-      }
-      throw error;
-    },
-  );
-
   return avogadorApi;
 };
 
@@ -68,7 +101,11 @@ const handleDates = (body: any) => {
   if (body == null) return body;
   for (const key of Object.keys(body)) {
     const value = body[key];
-    if (typeof value !== 'number' && dateFields.includes(key) && !isNaN(Date.parse(value))) {
+    if (
+      typeof value !== "number" &&
+      dateFields.includes(key) &&
+      !isNaN(Date.parse(value))
+    ) {
       body[key] = new Date(value);
     } else if (typeof value === "object") handleDates(value);
   }

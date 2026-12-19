@@ -17,15 +17,17 @@ const useCourseService = () => {
   const avogadorApi = useAvogadorApi();
   const [user] = useAtom(userAtom);
 
-  const getCourseById: (courseId: string) => Promise<UserCourseDetail> =
-    useCallback(
-      async (courseId: string) => {
-        const { data: course }: { data: UserCourseDetail } =
-          await avogadorApi.get(`/courses/${courseId}`);
-        return course;
-      },
-      [avogadorApi],
-    );
+  const getCourseById: (
+    courseId: string,
+    signal?: AbortSignal,
+  ) => Promise<UserCourseDetail> = useCallback(
+    async (courseId: string, signal?: AbortSignal) => {
+      const { data: course }: { data: UserCourseDetail } =
+        await avogadorApi.get(`/courses/${courseId}`, { signal });
+      return course;
+    },
+    [avogadorApi],
+  );
 
   const joinCourse: (course: Course, joinCode: string) => Promise<boolean> =
     useCallback(

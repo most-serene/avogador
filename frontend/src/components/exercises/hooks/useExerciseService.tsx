@@ -122,27 +122,33 @@ const useExerciseService = () => {
       [getExercisesByTrialId],
     );
 
-  const getExerciseById: (exerciseId: string) => Promise<Exercise> =
-    useCallback(
-      async (exerciseId: string) => {
-        const { data: exercise }: { data: Exercise } = await avogadorApi.get(
-          `/exercises/${exerciseId}`,
-        );
-        return exercise;
-      },
-      [avogadorApi],
-    );
+  const getExerciseById: (
+    exerciseId: string,
+    signal?: AbortSignal,
+  ) => Promise<Exercise> = useCallback(
+    async (exerciseId: string, signal?: AbortSignal) => {
+      const { data: exercise }: { data: Exercise } = await avogadorApi.get(
+        `/exercises/${exerciseId}`,
+        { signal },
+      );
+      return exercise;
+    },
+    [avogadorApi],
+  );
 
-  const getTestcasesFromExercise: (exerciseId: string) => Promise<Testcase[]> =
-    useCallback(
-      async (exerciseId: string) => {
-        const { data: testcases }: { data: Testcase[] } = await avogadorApi.get(
-          `/exercises/coding/${exerciseId}/testcases`,
-        );
-        return testcases;
-      },
-      [avogadorApi],
-    );
+  const getTestcasesFromExercise: (
+    exerciseId: string,
+    signal?: AbortSignal,
+  ) => Promise<Testcase[]> = useCallback(
+    async (exerciseId: string, signal?: AbortSignal) => {
+      const { data: testcases }: { data: Testcase[] } = await avogadorApi.get(
+        `/exercises/coding/${exerciseId}/testcases`,
+        { signal },
+      );
+      return testcases;
+    },
+    [avogadorApi],
+  );
 
   const getTemplateFromExercise: (
     exerciseId: string,
@@ -159,8 +165,9 @@ const useExerciseService = () => {
 
   const getUserLastSubmissionFromExercise: (
     exerciseId: string,
+    signal?: AbortSignal,
   ) => Promise<SubmissionResultMap> = useCallback(
-    async (exerciseId: string) => {
+    async (exerciseId: string, signal?: AbortSignal) => {
       if (user == null) {
         throw new Error("We are still verifying the user's identity");
       }
@@ -168,6 +175,7 @@ const useExerciseService = () => {
       const { data: submission }: { data: SubmissionResultMap } =
         await avogadorApi.get(
           `/exercises/coding/${exerciseId}/users/${user.id}/results?latest=true`,
+          { signal },
         );
       return submission;
     },
