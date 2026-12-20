@@ -25,7 +25,7 @@ public class ProjectController {
 
     @PostMapping("/submissions/{submissionId}")
     private void createProjectSubmission(@PathVariable UUID courseId, @PathVariable UUID projectId,
-                                         @PathVariable UUID submissionId, @RequestBody MultipartFile file) {
+                                         @PathVariable UUID submissionId, @RequestPart("file") MultipartFile file) {
         ProjectStorageImpl.of(courseId, projectId)
                 .saveSubmission(submissionId, file);
 
@@ -37,8 +37,8 @@ public class ProjectController {
     @PutMapping("/submissions/{submissionId}")
     private void addFileToSubmission(@PathVariable UUID courseId, @PathVariable UUID projectId,
                                      @PathVariable UUID submissionId,
-                                     @RequestParam String filename,
-                                     @RequestBody MultipartFile file) {
+                                     @RequestParam("filename") String filename,
+                                     @RequestPart("file") MultipartFile file) {
         ProjectStorageImpl.of(courseId, projectId)
                 .addFileToSubmission(submissionId, filename, file);
     }
