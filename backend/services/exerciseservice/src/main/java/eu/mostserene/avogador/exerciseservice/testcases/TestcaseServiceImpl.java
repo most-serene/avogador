@@ -3,6 +3,7 @@ package eu.mostserene.avogador.exerciseservice.testcases;
 import eu.mostserene.avogador.exerciseservice.exercises.codingexercises.CodingExercise;
 import eu.mostserene.avogador.exerciseservice.storage.StorageService;
 import eu.mostserene.avogador.exerciseservice.submissionresults.SubmissionResultService;
+import eu.mostserene.avogador.exerciseservice.utils.NotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +32,8 @@ public class TestcaseServiceImpl implements TestcaseService {
 
     @Override
     public Optional<TestcaseDetailDto> getTestcase(CodingExercise exercise, UUID testcaseId) {
-        Optional<Testcase> testcase = repository.findById(testcaseId);
+        Optional<Testcase> testcase = repository.findById(testcaseId)
+                .filter(tc -> tc.getExercise() != null && exercise.getId().equals(tc.getExercise().getId()));
 
         return testcase.map(tc -> {
             Optional<TestcaseIODto> testcaseIO = storageService.getTestcase(exercise, testcaseId);
@@ -94,8 +96,11 @@ public class TestcaseServiceImpl implements TestcaseService {
     @Override
     @Transactional
     public void deleteTestcase(CodingExercise exercise, UUID testcaseId) {
-        submissionResultService.deleteSubmissionResultsByTestcaseId(testcaseId);
-        repository.deleteById(testcaseId);
+        Testcase testcase = repository.findById(testcaseId)
+                .filter(tc -> tc.getExercise() != null && exercise.getId().equals(tc.getExercise().getId()))
+                .orElseThrow(() -> new NotFoundException("Testcase with id " + testcaseId + " not found"));
+        submissionResultService.deleteSubmissionResultsByTestcaseId(testcase.getId());
+        repository.deleteById(testcase.getId());
         storageService.deleteTestcase(exercise, testcaseId);
     }
 

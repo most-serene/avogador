@@ -115,10 +115,7 @@ public class TestcaseController {
         if (testcaseDto.getId() == null) {
             return testcaseService.createTestcase(testcaseDto, exercise);
         }
-        var testcase = testcaseService.getSimpleTestcase(testcaseDto.getId())
-                .orElseThrow(() -> new NotFoundException("Testcase with id " + testcaseDto.getId().toString() + " not found"));
-
-        return testcaseService.updateTestcase(testcase, testcaseDto);
+        return testcaseService.updateTestcase(requireTestcaseInExercise(exercise, testcaseDto.getId()), testcaseDto);
     }
 
     @DeleteMapping("/{testcaseId}")
@@ -132,7 +129,17 @@ public class TestcaseController {
             throw new ResponseStatusException(HttpStatus.GONE, "This course has been archived");
         }
 
+        requireTestcaseInExercise(exercise, testcaseId);
         testcaseService.deleteTestcase(exercise, testcaseId);
+    }
+
+    private Testcase requireTestcaseInExercise(CodingExercise exercise, UUID testcaseId) {
+        var testcase = testcaseService.getSimpleTestcase(testcaseId)
+                .orElseThrow(() -> new NotFoundException("Testcase with id " + testcaseId.toString() + " not found"));
+        if (testcase.getExercise() == null || !exercise.getId().equals(testcase.getExercise().getId())) {
+            throw new NotFoundException("Testcase with id " + testcaseId.toString() + " not found");
+        }
+        return testcase;
     }
 
     private CodingExercise getExerciseIfCollaboratorClearance(UUID exerciseId, UserDto user) {

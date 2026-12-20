@@ -79,8 +79,7 @@ public class SubmissionController {
         CourseRole courseRole = userCourseService.getCourseMember(exercise.getTrial().getCourseId(), user)
                 .orElseThrow(() -> new ForbiddenException(user)).getRole();
 
-        Submission submission = submissionService.getSubmission(submissionId)
-                .orElseThrow(() -> new NotFoundException("Submission " + submissionId.toString() + " not found"));
+        Submission submission = requireSubmissionInExercise(exercise, submissionId);
 
         if (!user.getIsSuperuser() && !courseRole.hasCollaboratorClearance() && !user.getId().equals(submission.getUserId())) {
             throw new ForbiddenException(user);
@@ -97,8 +96,7 @@ public class SubmissionController {
         userCourseService.getCourseCollaborator(exercise.getTrial().getCourseId(), user)
                 .orElseThrow(() -> new ForbiddenException(user));
 
-        Submission submission = submissionService.getSubmission(submissionId)
-                .orElseThrow(() -> new NotFoundException("Submission " + submissionId.toString() + " not found"));
+        Submission submission = requireSubmissionInExercise(exercise, submissionId);
 
         Resource submissionSource = storageService.getSubmissionSource(submission)
                 .orElseThrow(() -> new NotFoundException("Submission - " + submissionId + ": sourcecode not found"));
@@ -106,6 +104,15 @@ public class SubmissionController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"submission.tar.gz\"")
                 .body(submissionSource);
+    }
+
+    private Submission requireSubmissionInExercise(CodingExercise exercise, UUID submissionId) {
+        Submission submission = submissionService.getSubmission(submissionId)
+                .orElseThrow(() -> new NotFoundException("Submission " + submissionId.toString() + " not found"));
+        if (submission.getExercise() == null || !exercise.getId().equals(submission.getExercise().getId())) {
+            throw new NotFoundException("Submission " + submissionId.toString() + " not found");
+        }
+        return submission;
     }
 
     @GetMapping("/users/{userId}")
