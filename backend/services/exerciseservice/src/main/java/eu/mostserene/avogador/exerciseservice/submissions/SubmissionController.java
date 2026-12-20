@@ -184,7 +184,8 @@ public class SubmissionController {
                             public void run() {
                                 try {
                                     sender.send("users", "users.notify.socket",
-                                            new WebSocketMessage("/" + submissionResult.getSubmission().getId() + "/results",
+                                            new WebSocketMessage("/users/" + submissionResult.getSubmission().getUserId()
+                                                    + "/submissions/" + submissionResult.getSubmission().getId() + "/results",
                                                     mapper.writeValueAsString(submissionResult.toDto())
                                             ));
                                 } catch (JsonProcessingException e) {

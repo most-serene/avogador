@@ -45,11 +45,14 @@ const ProjectOverviewTab = ({ project, course }: ProjectOverviewTabProps) => {
 
   useEffect(() => {
     if (lastSubmission == null) return;
-    subscribe(`/${lastSubmission.id}/status`, (message: Message) => {
-      console.log(message);
-      const projectSubmission = JSON.parse(message.body) as ProjectSubmission;
-      setLastSubmission({ ...projectSubmission });
-    })
+    subscribe(
+      `/users/${lastSubmission.userId}/submissions/${lastSubmission.id}/status`,
+      (message: Message) => {
+        console.log(message);
+        const projectSubmission = JSON.parse(message.body) as ProjectSubmission;
+        setLastSubmission({ ...projectSubmission });
+      },
+    )
       .then(() => {
         // empty-function
       })
