@@ -47,7 +47,7 @@ public class ProjectSubmissionController {
         CourseDetailDto course = userCourseService.getCourseMember(project.getCourseId(), user)
                 .orElseThrow(NotFoundException::new);
 
-        ProjectSubmission submission = getProjectSubmissionInProject(projectId, submissionId);
+        ProjectSubmission submission = requireSubmissionInProject(projectId, submissionId);
 
         if (!user.getId().equals(submission.getUserId()) &&
                 !course.getRole().hasCollaboratorClearance() &&
@@ -83,7 +83,7 @@ public class ProjectSubmissionController {
                                                        @PathVariable UUID submissionId,
                                                        @RequestParam(defaultValue = "false") boolean revert
     ) {
-        ProjectSubmission submission = getProjectSubmissionInProject(projectId, submissionId);
+        ProjectSubmission submission = requireSubmissionInProject(projectId, submissionId);
 
         if (revert) {
             return revertConfirmedSubmission(submission, user);
@@ -118,7 +118,7 @@ public class ProjectSubmissionController {
         CourseDetailDto course = userCourseService.getCourseMember(project.getCourseId(), user)
                 .orElseThrow(NotFoundException::new);
 
-        ProjectSubmission submission = getProjectSubmissionInProject(projectId, submissionId);
+        ProjectSubmission submission = requireSubmissionInProject(projectId, submissionId);
 
         if (!user.getId().equals(submission.getUserId()) &&
                 !course.getRole().hasCollaboratorClearance() &&
@@ -129,7 +129,7 @@ public class ProjectSubmissionController {
         return submission;
     }
 
-    private ProjectSubmission getProjectSubmissionInProject(UUID projectId, UUID submissionId) {
+    private ProjectSubmission requireSubmissionInProject(UUID projectId, UUID submissionId) {
         ProjectSubmission submission = projectSubmissionService.getProjectSubmissionById(submissionId)
                 .orElseThrow(NotFoundException::new);
         if (submission.getProject() == null || !projectId.equals(submission.getProject().getId())) {

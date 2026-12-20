@@ -79,7 +79,7 @@ public class SubmissionController {
         CourseRole courseRole = userCourseService.getCourseMember(exercise.getTrial().getCourseId(), user)
                 .orElseThrow(() -> new ForbiddenException(user)).getRole();
 
-        Submission submission = getSubmissionInExercise(exercise, submissionId);
+        Submission submission = requireSubmissionInExercise(exercise, submissionId);
 
         if (!user.getIsSuperuser() && !courseRole.hasCollaboratorClearance() && !user.getId().equals(submission.getUserId())) {
             throw new ForbiddenException(user);
@@ -96,7 +96,7 @@ public class SubmissionController {
         userCourseService.getCourseCollaborator(exercise.getTrial().getCourseId(), user)
                 .orElseThrow(() -> new ForbiddenException(user));
 
-        Submission submission = getSubmissionInExercise(exercise, submissionId);
+        Submission submission = requireSubmissionInExercise(exercise, submissionId);
 
         Resource submissionSource = storageService.getSubmissionSource(submission)
                 .orElseThrow(() -> new NotFoundException("Submission - " + submissionId + ": sourcecode not found"));
@@ -106,7 +106,7 @@ public class SubmissionController {
                 .body(submissionSource);
     }
 
-    private Submission getSubmissionInExercise(CodingExercise exercise, UUID submissionId) {
+    private Submission requireSubmissionInExercise(CodingExercise exercise, UUID submissionId) {
         Submission submission = submissionService.getSubmission(submissionId)
                 .orElseThrow(() -> new NotFoundException("Submission " + submissionId.toString() + " not found"));
         if (submission.getExercise() == null || !exercise.getId().equals(submission.getExercise().getId())) {
