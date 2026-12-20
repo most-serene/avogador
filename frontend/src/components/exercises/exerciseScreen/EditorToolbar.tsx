@@ -96,9 +96,10 @@ const EditorToolbar = ({ strox, setStrox }: EditorToolbarProps) => {
   useEffect(() => {
     if (trialId == null) return;
 
+    let tooltipTimeout: ReturnType<typeof setTimeout> | undefined;
     if (localStorage.getItem(`sub-${exerciseId}`) != null) {
       setIsChangesTooltipOpen(true);
-      setTimeout(() => {
+      tooltipTimeout = setTimeout(() => {
         setIsChangesTooltipOpen(false);
       }, 6000);
     }
@@ -116,6 +117,12 @@ const EditorToolbar = ({ strox, setStrox }: EditorToolbarProps) => {
       .catch((err: Error) => {
         enqueueSnackbar(err.message, { variant: "error" });
       });
+
+    return () => {
+      if (tooltipTimeout !== undefined) {
+        clearTimeout(tooltipTimeout);
+      }
+    };
   }, [trialId, exerciseId, getTrialById, getCourseById]);
 
   return (

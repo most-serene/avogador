@@ -125,9 +125,12 @@ function App() {
 
   useEffect(() => {
     // checkWebAppVersion();
-    setInterval(() => {
+    const interval = setInterval(() => {
       checkWebAppVersion();
     }, 5000 * 60);
+    return () => {
+      clearInterval(interval);
+    };
   }, [checkWebAppVersion]);
 
   return (
