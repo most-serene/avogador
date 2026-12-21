@@ -11,8 +11,6 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
-import org.rauschig.jarchivelib.Archiver;
-import org.rauschig.jarchivelib.ArchiverFactory;
 
 import java.io.File;
 import java.io.IOException;
@@ -117,19 +115,22 @@ public class ExerciseStorageImpl implements ExerciseStorage {
                 .loadFromFile(Path.of(submissionFolder + "/submission.strox"))
                 .orElseThrow(() -> new FileNotFoundException("Strox of submission " + submissionId + " not found"));
 
-        File sourceFile = new File(submissionFolder + "/source/" + submission.getSourceFileName());
-        (new File(submissionFolder + "/source")).mkdirs();
         String sourceCode = Strox.merge(getTemplate()
                         .orElseThrow(() -> new FileNotFoundException("Template of exercise " + getExerciseId() + " not found")), submission)
                 .generateSourceCode();
 
+        Path tempRoot = null;
         try {
-            Files.writeString(sourceFile.toPath(), sourceCode);
-            Optional<File> submissionCodeArchiveOptional = Optional.of(CompressionUtils.createTarGzipFolder(Path.of(submissionFolder + "/source")));
-            FileUtils.deleteDirectory(new File(submissionFolder + "/source"));
-            return submissionCodeArchiveOptional;
+            tempRoot = Files.createTempDirectory("avogador-submission-" + submissionId + "-");
+            Path sourceDir = Files.createDirectories(tempRoot.resolve("source"));
+            Files.writeString(sourceDir.resolve(submission.getSourceFileName()), sourceCode);
+            return Optional.of(CompressionUtils.createTarGzipFolder(sourceDir));
         } catch (IOException e) {
+            deleteTempDirectory(tempRoot);
             return Optional.empty();
+        } catch (RuntimeException e) {
+            deleteTempDirectory(tempRoot);
+            throw e;
         }
     }
 
@@ -232,62 +233,42 @@ public class ExerciseStorageImpl implements ExerciseStorage {
 
     @Override
     public File getSubmissionsCode(List<UUID> submissionIds) {
+        Path tempRoot = null;
         try {
-            File exportingDir = Files.createTempDirectory("submissions").toFile();
-            File exportedDir = Files.createTempDirectory("exported").toFile();
+            tempRoot = Files.createTempDirectory("avogador-submissions-");
+            Path exportingDir = Files.createDirectories(tempRoot.resolve("submissions"));
+            Strox template = getTemplate()
+                    .orElseThrow(() -> new FileNotFoundException("Template of exercise " + getExerciseId() + " not found"));
 
+            File[] submissionFolders = getSubmissionsFolder().listFiles();
+            if (submissionFolders != null) {
+                for (File submissionFolder : submissionFolders) {
+                    if (!submissionFolder.isDirectory()) continue;
+                    final UUID submissionUuid;
+                    try {
+                        submissionUuid = UUID.fromString(submissionFolder.getName());
+                    } catch (IllegalArgumentException e) {
+                        log.warn(LoggerColors.warn("Ignoring non-UUID submission folder " + submissionFolder.getName()));
+                        continue;
+                    }
+                    if (!submissionIds.contains(submissionUuid)) continue;
 
-            Arrays.stream(Objects.requireNonNull(getSubmissionsFolder().list()))
-                    .filter(submissionFolderName ->
-                            submissionIds.contains(UUID.fromString(submissionFolderName)))
-                    .forEach(submissionFolderName -> {
-                        log.info(LoggerColors.cyan(submissionFolderName));
-                        File exportingSubmissionDirectory = new File(exportingDir + "/" + submissionFolderName);
-                        exportingSubmissionDirectory.mkdirs();
-                        log.info(LoggerColors.cyan(getSubmissionsFolder() + "/" + submissionFolderName + "/source"));
-                        log.info(LoggerColors.cyan(exportingSubmissionDirectory.getPath()));
+                    Strox submission = (new StroxStorageImpl())
+                            .loadFromFile(Path.of(submissionFolder + "/submission.strox"))
+                            .orElseThrow(() -> new FileNotFoundException("Strox of submission " + submissionFolder.getName() + " not found"));
+                    String sourceCode = Strox.merge(template, submission).generateSourceCode();
+                    Path exportingSubmissionDirectory = Files.createDirectories(exportingDir.resolve(submissionFolder.getName()));
+                    Files.writeString(exportingSubmissionDirectory.resolve(submission.getSourceFileName()), sourceCode);
+                }
+            }
 
-                        new File(getSubmissionsFolder() + "/" + submissionFolderName + "/source").mkdir();
-                        File submissionFolder = new File(getSubmissionsFolder() + "/" + submissionFolderName);
-
-                        Strox submission = (new StroxStorageImpl())
-                                .loadFromFile(Path.of(submissionFolder + "/submission.strox"))
-                                .orElseThrow(() -> new FileNotFoundException("Strox of submission " + submissionFolderName + " not found"));
-                        File sourceFile = new File(submissionFolder + "/source/" + submission.getSourceFileName());
-                        String sourceCode = Strox.merge(getTemplate()
-                                        .orElseThrow(() -> new FileNotFoundException("Template of exercise " + getExerciseId() + " not found")), submission)
-                                .generateSourceCode();
-
-                        try {
-                            Files.writeString(sourceFile.toPath(), sourceCode);
-                        } catch (IOException e) {
-                            throw new RuntimeException(e);
-                        }
-
-                        Arrays.stream(Objects.requireNonNull(new File(getSubmissionsFolder() + "/" + submissionFolderName + "/source").list()))
-                                .forEach(s -> {
-                                    try {
-                                        FileUtils.copyToDirectory(
-                                                new File(getSubmissionsFolder() + "/" + submissionFolderName + "/source/" + s)
-                                                , exportingSubmissionDirectory);
-                                    } catch (IOException e) {
-                                        throw new RuntimeException(e);
-                                    }
-                                });
-
-                        try {
-                            FileUtils.deleteDirectory(new File(submissionFolder + "/source"));
-                        } catch (IOException e) {
-                            throw new RuntimeException(e);
-                        }
-                    });
-
-            Archiver archiver = ArchiverFactory.createArchiver("tar", "gz");
-            archiver.create("submissions", exportedDir, exportingDir);
-
-            return new File(exportedDir + "/submissions.tar.gz");
+            return CompressionUtils.createTarGzipFolder(exportingDir);
         } catch (IOException e) {
+            deleteTempDirectory(tempRoot);
             throw new RuntimeException(e);
+        } catch (RuntimeException e) {
+            deleteTempDirectory(tempRoot);
+            throw e;
         }
     }
 
@@ -305,5 +286,11 @@ public class ExerciseStorageImpl implements ExerciseStorage {
     public Optional<File> getSimilarityReport() {
         File archive = new File(get() + "/similarity.json");
         return archive.exists() ? Optional.of(archive) : Optional.empty();
+    }
+
+    private static void deleteTempDirectory(Path tempRoot) {
+        if (tempRoot != null) {
+            FileUtils.deleteQuietly(tempRoot.toFile());
+        }
     }
 }

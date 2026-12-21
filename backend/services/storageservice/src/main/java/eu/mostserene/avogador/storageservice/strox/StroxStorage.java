@@ -9,4 +9,6 @@ public interface StroxStorage {
 
     Optional<Strox> loadFromFile(Path path);
 
+    void saveSubmissionOutput(Path path, String testcaseId, String output);
+
 }
